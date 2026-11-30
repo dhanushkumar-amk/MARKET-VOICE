@@ -1,6 +1,8 @@
 # MarketVoice AI
 
-A runnable, mobile-friendly hackathon MVP for multilingual kirana commerce. It supports typed or browser-speech order capture, catalogue matching in English/Tamil/Hindi, deterministic margin-safe bargaining, inventory-aware checkout, merchant confirmation, receipts, UPI payment requests, a credit book, and data-derived summaries.
+MarketVoice is an **agentic voice-commerce copilot for Indian kirana merchants**. Its main job is to turn natural Tamil, Hindi, or English counter conversations into safe commerce actions: build the cart, protect margins, answer stock questions, summarize customer credit, and prepare checkout while the merchant retains final approval.
+
+The supervisor uses Gemini structured reasoning when configured and routes work to Sales, Negotiation, Inventory, Credit, or Checkout agents. Those agents can interpret a request, but deterministic server tools remain authoritative for prices, margin floors, inventory, idempotency, and approval. Every run and trace is stored in SQLite.
 
 ## Run locally
 
@@ -34,6 +36,8 @@ Browser speech recognition depends on browser support and permission. The typed 
 
 - Server-side parsing, price-floor evaluation, stock checks, discount-floor validation, idempotent checkout, and UPI URI generation
 - Signed JWT merchant login with protected API routes and session restoration
+- Agent supervisor with five specialist commerce agents and auditable SQLite run history
+- Gemini structured intent routing with deterministic fallback when the provider is unavailable
 - SQLite persistence for inventory, draft cart, orders, settings, credit accounts, and negotiation outcomes
 - Explicit payment states; a UPI request is never presented as verified payment
 - Automated unit and API tests with no external credentials required

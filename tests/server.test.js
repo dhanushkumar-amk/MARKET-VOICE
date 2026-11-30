@@ -8,6 +8,8 @@ process.env.AUTH_EMAIL = "merchant@test.local";
 process.env.AUTH_PASSWORD = "test-password-123";
 process.env.JWT_SECRET = "test-jwt-secret-that-is-long-enough-for-tests";
 process.env.SQLITE_PATH = ":memory:";
+process.env.GEMINI_API_KEY = "";
+process.env.GOOGLE_API_KEY = "";
 const server = require("../server");
 
 let authToken = "";
@@ -134,6 +136,24 @@ test("SQLite state API rejects unsupported empty state writes", async () => {
   const res = await request("/api/state", "PUT", { state: { unknown: true } });
   assert.equal(res.status, 400);
   assert.match(res.data.error, /No supported state sections/);
+});
+
+test("agent supervisor routes sales work and records an auditable run", async () => {
+  const routed = await request("/api/agent/run", "POST", {
+    message: "2 kg Ponni Rice",
+    catalog: [{ id: "rice", name: "Ponni Rice", aliases: ["ponni rice", "rice"], unit: "kg", cost: 38, price: 52, stock: 30 }]
+  });
+  assert.equal(routed.status, 200);
+  assert.equal(routed.data.agent, "sales");
+  assert.equal(routed.data.intent, "ADD_ITEM");
+  assert.equal(routed.data.items[0].quantity, 2);
+  assert.equal(routed.data.source, "deterministic");
+  assert.ok(routed.data.runId);
+
+  const history = await request("/api/agent/runs?limit=5");
+  assert.equal(history.status, 200);
+  assert.equal(history.data.runs[0].agent, "sales");
+  assert.equal(history.data.runs[0].intent, "ADD_ITEM");
 });
 
 test("GET /api/catalog returns default catalog items", async () => {

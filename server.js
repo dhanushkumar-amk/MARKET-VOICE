@@ -6,6 +6,7 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const commerce = require("./lib/commerce");
 const nlp = require("./lib/nlp");
+const { runCommerceAgent, usableModel } = require("./lib/agent");
 
 function loadLocalEnv() {
   const envPath = path.join(__dirname, ".env");
@@ -104,7 +105,8 @@ const authenticate = req => {
 
 const server = http.createServer(async (req, res) => {
   try {
-    const pathname = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+    const requestUrl = new URL(req.url, "http://localhost");
+    const pathname = decodeURIComponent(requestUrl.pathname);
     if (req.method === "GET" && pathname === "/api/health") return send(res, 200, { status: "ok", service: "MarketVoice API" });
     if (req.method === "POST" && pathname === "/api/auth/login") {
       const body = await readJson(req);
@@ -138,7 +140,8 @@ const server = http.createServer(async (req, res) => {
         database: true,
         gnani: Boolean(process.env.GNANI_API_KEY),
         gemini: Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY)
-      }
+      },
+      agent: { enabled: true, provider: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY ? "gemini" : "deterministic", model: usableModel(process.env.GEMINI_MODEL) }
     });
     if (req.method === "GET" && pathname === "/api/state") {
       const result = store.getState(req.auth.sub);
@@ -150,6 +153,24 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "DELETE" && pathname === "/api/state") {
       return send(res, 200, { ...store.clearState(req.auth.sub), storage: "sqlite" });
+    }
+    if (req.method === "POST" && pathname === "/api/agent/run") {
+      const body = await readJson(req);
+      const message = String(body.message || "").trim();
+      if (!message || message.length > 4000) return send(res, 400, { error: "Message must contain 1 to 4000 characters" });
+      const result = await runCommerceAgent({
+        message,
+        catalog: Array.isArray(body.catalog) ? body.catalog : nlp.DEFAULT_CATALOG,
+        cart: Array.isArray(body.cart) ? body.cart : [],
+        speakerMode: body.speakerMode === "merchant" ? "merchant" : "customer",
+        creditTotal: Number(body.creditTotal || 0),
+        creditAccounts: Number(body.creditAccounts || 0)
+      });
+      const audit = store.recordAgentRun(req.auth.sub, { message, ...result, status: "completed" });
+      return send(res, 200, { ...result, runId: audit.id, createdAt: audit.createdAt });
+    }
+    if (req.method === "GET" && pathname === "/api/agent/runs") {
+      return send(res, 200, { runs: store.listAgentRuns(req.auth.sub, requestUrl.searchParams.get("limit")) });
     }
     if (req.method === "GET" && pathname === "/api/catalog") return send(res, 200, { catalog: nlp.DEFAULT_CATALOG });
     if (req.method === "POST" && pathname === "/api/parse") {

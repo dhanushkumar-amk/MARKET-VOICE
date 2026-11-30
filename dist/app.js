@@ -53,7 +53,8 @@
     activeRoute: "dashboard",
     checkoutInFlight: false,
     authenticated: false,
-    authUser: null
+    authUser: null,
+    lastAgentRun: null
   };
 
   function loadStorage(key, fallback) {
@@ -292,8 +293,16 @@
     if (transcriptEl) transcriptEl.textContent = `"${rawText}"`;
 
     try {
-      // Send to server parse endpoint
-      const parsed = await apiPost("/api/parse", { text: rawText, catalog: state.inventory });
+      const parsed = await apiPost("/api/agent/run", {
+        message: rawText,
+        catalog: state.inventory,
+        cart: state.cart,
+        speakerMode: state.speakerMode,
+        creditTotal: state.creditBook.reduce((sum, account) => sum + account.balance, 0),
+        creditAccounts: state.creditBook.length
+      });
+      state.lastAgentRun = parsed;
+      renderAgentRun(parsed);
       processIntent(parsed, rawText);
     } catch (e) {
       console.warn("Fallback to client parse", e);
@@ -339,9 +348,22 @@
       renderVoiceCart();
     } else if (parsed.intent === "CHECKOUT") {
       initiateCheckout(parsed.method || "UPI");
+    } else if (parsed.intent === "INVENTORY_QUERY" || parsed.intent === "CREDIT_SUMMARY") {
+      showToast(parsed.reply);
+      speak(parsed.reply);
     } else {
-      showToast(`Heard: "${rawText}" (Try: "2 kg Ponni rice" or click chips below)`);
+      showToast(parsed.reply || `Heard: "${rawText}" (Try: "2 kg Ponni rice" or click chips below)`);
     }
+  }
+
+  function renderAgentRun(run) {
+    const panel = document.getElementById("agentRunPanel");
+    if (!panel || !run) return;
+    panel.innerHTML = `
+      <div class="agent-run-head"><span class="agent-live-dot"></span><strong>${escapeHtml(run.agentLabel || "Commerce agent")}</strong><span>${escapeHtml(run.source || "deterministic")} · ${Number(run.latencyMs || 0)} ms</span></div>
+      <p>${escapeHtml(run.reply || "Request routed")}</p>
+      <div class="agent-trace">${(run.trace || []).map(step => `<span><b>${escapeHtml(step.label)}</b><small>${escapeHtml(step.status)}</small></span>`).join("")}</div>
+    `;
   }
 
   function fallbackParse(text) {
@@ -728,6 +750,7 @@
     else if (route === "orders") renderOrders();
     else if (route === "credit") renderCreditBook();
     else if (route === "analytics") renderAnalytics();
+    else if (route === "agents") renderAgents();
     else if (route === "settings") renderSettings();
     else renderDashboard();
   }
@@ -813,7 +836,7 @@
         <div>
           <div class="eyebrow">Workspace</div>
           <h1>${state.settings.businessName}</h1>
-          <p>Voice commerce active in ${state.settings.primaryLanguage === "ta-IN" ? "Tamil" : "Multilingual"} · ${state.orders.length} orders recorded</p>
+          <p>Agentic commerce active in ${state.settings.primaryLanguage === "ta-IN" ? "Tamil" : "multilingual mode"} · ${state.orders.length} orders recorded</p>
         </div>
         <a href="#/voice" class="btn primary"><span>●</span> New voice sale</a>
       </div>
@@ -842,9 +865,9 @@
       </div>
 
       <div class="hero-card" style="margin-bottom:20px;">
-        <div class="eyebrow">Quick start</div>
-        <h2 style="margin:0 0 8px;">Start a counter sale</h2>
-        <p>Capture an order in Tamil, Hindi, or English. MarketVoice keeps pricing inside your configured policy and asks before stock changes.</p>
+        <div class="eyebrow">Agentic counter</div>
+        <h2 style="margin:0 0 8px;">One request, the right specialist</h2>
+        <p>The supervisor routes each Tamil, Hindi, or English request to Sales, Negotiation, Inventory, Credit, or Checkout. Deterministic tools protect stock and margins; you approve sensitive actions.</p>
         <div class="hero-actions">
           <a href="#/voice" class="btn primary">Open sale counter</a>
           <a href="#/inventory" class="btn secondary">Review inventory</a>
@@ -903,8 +926,13 @@
               Lang: <strong>${state.settings.primaryLanguage === "ta-IN" ? "Tamil (தமிழ்)" : state.settings.primaryLanguage === "hi-IN" ? "Hindi (हिन्दी)" : "English (Indian)"}</strong>
             </div>
             <div class="lang-pill">
-              Input: <strong>Browser speech · demo</strong>
+              Runtime: <strong>Agent supervisor</strong>
             </div>
+          </div>
+
+          <div id="agentRunPanel" class="agent-run-panel">
+            <div class="agent-run-head"><span class="agent-live-dot"></span><strong>Supervisor ready</strong><span>Waiting for a request</span></div>
+            <p>Requests are routed to a specialist agent. Business mutations remain policy-controlled.</p>
           </div>
 
           <div class="speaker-toggle">
@@ -1018,6 +1046,7 @@
     if (payKhataBtn) payKhataBtn.addEventListener("click", initiateKhataCheckout);
 
     renderVoiceCart();
+    if (state.lastAgentRun) renderAgentRun(state.lastAgentRun);
   }
 
   function renderVoiceCart() {
@@ -1674,7 +1703,52 @@
     `;
   }
 
-  // 7. SETTINGS
+  // AGENT ACTIVITY
+  async function renderAgents() {
+    appContainer.innerHTML = `
+      <div class="page-head">
+        <div><div class="eyebrow">Agent runtime</div><h1>Commerce agent team</h1><p>Language reasoning routes the request. Deterministic tools remain the authority for money, stock, and checkout.</p></div>
+        <a href="#/voice" class="btn primary">Run an agent request</a>
+      </div>
+      <div class="agent-system card">
+        <div class="agent-supervisor-card"><span class="agent-symbol">S</span><div><small>ORCHESTRATOR</small><strong>Supervisor agent</strong><p>Understands the request, selects one specialist, and records an auditable trace.</p></div><span class="badge">Active</span></div>
+        <div class="agent-specialists">
+          <div><span>SA</span><strong>Sales</strong><small>Cart and products</small></div>
+          <div><span>NG</span><strong>Negotiation</strong><small>Offers and discounts</small></div>
+          <div><span>IN</span><strong>Inventory</strong><small>Stock questions</small></div>
+          <div><span>CR</span><strong>Credit</strong><small>Khata summaries</small></div>
+          <div><span>CO</span><strong>Checkout</strong><small>Approval handoff</small></div>
+        </div>
+        <div class="agent-guardrail"><strong>Deterministic authority</strong><span>Margin policy · stock validation · checkout idempotency · merchant approval</span></div>
+      </div>
+      <div class="card agent-history-card">
+        <div class="section-title"><div><h2>Recent runs</h2><small>Stored in SQLite for this merchant</small></div><span id="agentHistoryCount" class="badge">Loading</span></div>
+        <div id="agentHistory"><div class="empty">Loading agent activity…</div></div>
+      </div>
+    `;
+    try {
+      const result = await apiGet("/api/agent/runs?limit=20");
+      if (state.activeRoute !== "agents") return;
+      const runs = result.runs || [];
+      const count = document.getElementById("agentHistoryCount");
+      if (count) count.textContent = `${runs.length} runs`;
+      const history = document.getElementById("agentHistory");
+      if (!history) return;
+      history.innerHTML = runs.length ? `<div class="agent-history-list">${runs.map(run => `
+        <div class="agent-history-row">
+          <span class="agent-history-mark">${escapeHtml((run.agent || "A").slice(0, 2).toUpperCase())}</span>
+          <div><strong>${escapeHtml((run.agent || "agent").replace(/^./, char => char.toUpperCase()))} agent</strong><small>${escapeHtml(run.message)}</small></div>
+          <span class="agent-intent">${escapeHtml(run.intent.replaceAll("_", " "))}</span>
+          <span class="agent-meta">${escapeHtml(run.source)} · ${run.latencyMs} ms<br>${new Date(run.createdAt).toLocaleString()}</span>
+        </div>
+      `).join("")}</div>` : `<div class="empty"><span class="big">✦</span>No agent runs yet. Open Voice sale and try “2 kg Ponni Rice”.</div>`;
+    } catch (error) {
+      const history = document.getElementById("agentHistory");
+      if (history) history.innerHTML = `<div class="empty">Agent history unavailable: ${escapeHtml(error.message)}</div>`;
+    }
+  }
+
+  // SETTINGS
   function renderSettings() {
     appContainer.innerHTML = `
       <div class="page-head">
