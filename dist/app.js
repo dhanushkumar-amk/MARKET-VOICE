@@ -7,7 +7,8 @@
   // --- Default Initial Seed Data ---
   const DEFAULT_CATALOG = [
     { id: "prod-rice-ponni", name: "Ponni Rice", category: "Grains", unit: "kg", cost: 38, price: 52, marginPercent: 20, stock: 120, icon: "🌾", aliases: ["ponni rice", "ponni", "rice", "arisi", "chawal", "பொன்னி அரிசி", "பொன்னி", "அரிசி", "चावल"] },
-    { id: "prod-oil-groundnut", name: "Groundnut Oil", category: "Oils", unit: "litre", cost: 145, price: 185, marginPercent: 18, stock: 45, icon: "🛢️", aliases: ["groundnut oil", "oil", "kadalai ennai", "ennai", "tel", "moongfali tel", "கடலை எண்ணெய்", "எண்ணெய்", "तेल"] },
+    { id: "prod-oil-groundnut", name: "Groundnut Oil", category: "Oils", unit: "litre", cost: 145, price: 185, marginPercent: 18, stock: 45, icon: "🛢️", aliases: ["groundnut oil", "peanut oil", "kadalai ennai", "moongfali tel", "கடலை எண்ணெய்", "मूंगफली का तेल", "వేరుశెనగ నూనె", "ಕಡಲೆಕಾಯಿ ಎಣ್ಣೆ", "നിലക്കടല എണ്ണ"] },
+    { id: "prod-oil-coconut", name: "Coconut Oil", category: "Oils", unit: "litre", cost: 168, price: 210, marginPercent: 18, stock: 32, icon: "🥥", aliases: ["coconut oil", "thengai ennai", "tengai ennai", "nariyal tel", "தேங்காய் எண்ணெய்", "தெங்காய் எண்ணெய்", "नारियल तेल", "కొబ్బరి నూనె", "ತೆಂಗಿನ ಎಣ್ಣೆ", "വെളിച്ചെണ്ണ", "নারকেল তেল", "નાળિયેર તેલ", "ਨਾਰੀਅਲ ਤੇਲ"] },
     { id: "prod-dal-toor", name: "Toor Dal", category: "Pulses", unit: "kg", cost: 110, price: 145, marginPercent: 20, stock: 60, icon: "🥣", aliases: ["toor dal", "dal", "thuvaram paruppu", "paruppu", "arhar dal", "துவரம் பருப்பு", "பருப்பு", "दाल"] },
     { id: "prod-salt-tata", name: "Tata Salt", category: "Spices & Essentials", unit: "packet", cost: 21, price: 28, marginPercent: 15, stock: 80, icon: "🧂", aliases: ["tata salt", "salt", "uppu", "namak", "டாடா உப்பு", "உப்பு", "नमक"] },
     { id: "prod-atta-ashirvaad", name: "Aashirvaad Atta", category: "Flours", unit: "kg", cost: 210, price: 260, marginPercent: 16, stock: 35, icon: "🌾", aliases: ["aashirvaad atta", "atta", "wheat flour", "godhumai maavu", "maavu", "ஆசீர்வாத் கோதுமை மாவு", "கோதுமை மாவு", "आटा"] },
@@ -22,6 +23,8 @@
     upiId: "srimurugan@okaxis",
     defaultMargin: 18,
     primaryLanguage: "ta-IN",
+    merchantLanguage: "ta-IN",
+    customerLanguage: "hi-IN",
     ttsEnabled: true
   };
 
@@ -40,7 +43,7 @@
 
   // --- State Store ---
   const state = {
-    inventory: loadStorage("mv_inventory", DEFAULT_CATALOG),
+    inventory: migrateCatalog(loadStorage("mv_inventory", DEFAULT_CATALOG)),
     settings: loadStorage("mv_settings", DEFAULT_SETTINGS),
     orders: loadStorage("mv_orders", DEFAULT_ORDERS),
     creditBook: loadStorage("mv_credit", DEFAULT_CREDIT_BOOK),
@@ -50,12 +53,22 @@
     evaluatedOffer: null,
     speakerMode: "customer", // "customer" or "merchant"
     isListening: false,
-    activeRoute: "dashboard",
+    activeRoute: "voice",
     checkoutInFlight: false,
     authenticated: false,
     authUser: null,
-    lastAgentRun: null
+    lastAgentRun: null,
+    lastConversation: null,
+    pendingBillItems: [],
+    speechStatus: "idle"
   };
+
+  const LANGUAGES = [
+    ["ta-IN", "Tamil", "தமிழ்"], ["hi-IN", "Hindi", "हिन्दी"], ["en-IN", "English", "English"],
+    ["te-IN", "Telugu", "తెలుగు"], ["kn-IN", "Kannada", "ಕನ್ನಡ"], ["ml-IN", "Malayalam", "മലയാളം"],
+    ["mr-IN", "Marathi", "मराठी"], ["bn-IN", "Bengali", "বাংলা"], ["gu-IN", "Gujarati", "ગુજરાતી"],
+    ["pa-IN", "Punjabi", "ਪੰਜਾਬੀ"]
+  ];
 
   function loadStorage(key, fallback) {
     try {
@@ -64,6 +77,18 @@
     } catch {
       return fallback;
     }
+  }
+
+  function migrateCatalog(catalog) {
+    const current = Array.isArray(catalog) ? catalog.map(item => ({ ...item })) : [];
+    const byId = new Map(current.map(item => [item.id, item]));
+    for (const seed of DEFAULT_CATALOG) {
+      if (!byId.has(seed.id)) current.push({ ...seed });
+      else if (seed.id === "prod-oil-groundnut" || seed.id === "prod-oil-coconut") {
+        Object.assign(byId.get(seed.id), { aliases: [...seed.aliases], icon: seed.icon });
+      }
+    }
+    return current;
   }
 
   function saveStorage(key, val) {
@@ -168,7 +193,7 @@
     const result = await apiGet("/api/state");
     const stored = result.state || {};
     if (Object.keys(stored).length) {
-      if (Array.isArray(stored.inventory)) state.inventory = stored.inventory;
+      if (Array.isArray(stored.inventory)) state.inventory = migrateCatalog(stored.inventory);
       if (stored.settings && typeof stored.settings === "object") state.settings = { ...DEFAULT_SETTINGS, ...stored.settings };
       if (Array.isArray(stored.orders)) state.orders = stored.orders;
       if (Array.isArray(stored.creditBook)) state.creditBook = stored.creditBook;
@@ -218,115 +243,178 @@
     });
   }
 
-  // --- Speech Recognition & Synthesis ---
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let recognition = null;
+  // --- Gnani speech recording & playback ---
+  let mediaRecorder = null;
+  let mediaStream = null;
+  let mediaChunks = [];
+  let recordingTimer = null;
+  let activeAudio = null;
 
-  if (SpeechRecognition) {
-    recognition = new SpeechRecognition();
-    recognition.continuous = false;
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-
-    recognition.onstart = () => {
-      state.isListening = true;
-      updateMicUI(true);
-    };
-
-    recognition.onresult = event => {
-      const transcript = event.results[0][0].transcript;
-      handleVoiceTranscript(transcript);
-    };
-
-    recognition.onerror = event => {
-      state.isListening = false;
-      updateMicUI(false);
-      showToast("Speech error: " + (event.error || "could not recognize"), "warn");
-    };
-
-    recognition.onend = () => {
-      state.isListening = false;
-      updateMicUI(false);
-    };
+  function speakingLanguage() {
+    return state.speakerMode === "merchant" ? state.settings.merchantLanguage : state.settings.customerLanguage;
   }
 
-  function toggleSpeech() {
-    if (!recognition) {
-      showToast("Web Speech API not supported in this browser. Use Quick Chips or type command below.", "warn");
+  function listeningLanguage() {
+    return state.speakerMode === "merchant" ? state.settings.customerLanguage : state.settings.merchantLanguage;
+  }
+
+  async function toggleSpeech() {
+    if (state.isListening && mediaRecorder) {
+      mediaRecorder.stop();
       return;
     }
-    if (state.isListening) {
-      recognition.stop();
-    } else {
-      recognition.lang = state.settings.primaryLanguage || "ta-IN";
-      try {
-        recognition.start();
-      } catch (err) {
-        console.warn("Speech start err", err);
-      }
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      showToast("Microphone recording is unavailable. Type the message below.", "warn");
+      return;
+    }
+    try {
+      if (activeAudio) { activeAudio.pause(); activeAudio = null; }
+      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+      mediaChunks = [];
+      mediaRecorder = new MediaRecorder(mediaStream);
+      mediaRecorder.ondataavailable = event => { if (event.data.size) mediaChunks.push(event.data); };
+      mediaRecorder.onstop = processRecording;
+      mediaRecorder.start();
+      state.isListening = true;
+      state.speechStatus = "listening";
+      updateMicUI(true);
+      recordingTimer = setTimeout(() => { if (mediaRecorder?.state === "recording") mediaRecorder.stop(); }, 20000);
+    } catch (error) {
+      showToast(`Microphone unavailable: ${error.message}`, "warn");
     }
   }
 
-  function updateMicUI(listening) {
-    const micBtn = document.getElementById("micBtn");
+  async function processRecording() {
+    clearTimeout(recordingTimer);
+    state.isListening = false;
+    state.speechStatus = "processing";
+    updateMicUI(false, "Converting speech with Gnani…");
+    mediaStream?.getTracks().forEach(track => track.stop());
+    try {
+      const recorded = new Blob(mediaChunks, { type: mediaRecorder?.mimeType || "audio/webm" });
+      const wav = await convertBlobToWav(recorded);
+      const response = await fetch(`/api/speech/transcribe?language=${encodeURIComponent(speakingLanguage())}`, {
+        method: "POST",
+        headers: { "Content-Type": "audio/wav", Authorization: `Bearer ${getAuthToken()}` },
+        body: wav
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Speech transcription failed");
+      await handleVoiceTranscript(result.transcript, { speechProvider: "Gnani", detectedLanguage: result.detectedLanguageCode });
+    } catch (error) {
+      showToast(error.message, "warn");
+    } finally {
+      state.speechStatus = "idle";
+      updateMicUI(false);
+    }
+  }
+
+  async function convertBlobToWav(blob) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    const context = new AudioContextClass();
+    try {
+      const decoded = await context.decodeAudioData(await blob.arrayBuffer());
+      const samples = decoded.getChannelData(0);
+      const buffer = new ArrayBuffer(44 + samples.length * 2);
+      const view = new DataView(buffer);
+      const write = (offset, value) => [...value].forEach((char, index) => view.setUint8(offset + index, char.charCodeAt(0)));
+      write(0, "RIFF"); view.setUint32(4, 36 + samples.length * 2, true); write(8, "WAVE"); write(12, "fmt ");
+      view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+      view.setUint32(24, decoded.sampleRate, true); view.setUint32(28, decoded.sampleRate * 2, true);
+      view.setUint16(32, 2, true); view.setUint16(34, 16, true); write(36, "data"); view.setUint32(40, samples.length * 2, true);
+      let offset = 44;
+      for (const sample of samples) {
+        const clamped = Math.max(-1, Math.min(1, sample));
+        view.setInt16(offset, clamped < 0 ? clamped * 32768 : clamped * 32767, true);
+        offset += 2;
+      }
+      return new Blob([buffer], { type: "audio/wav" });
+    } finally {
+      context.close();
+    }
+  }
+
+  function updateMicUI(listening, customLabel = "") {
+    const micBtn = document.getElementById(state.speakerMode === "merchant" ? "merchantMicBtn" : "customerMicBtn");
     const micLabel = document.getElementById("micLabel");
+    document.querySelectorAll(".speaker-card").forEach(button => button.classList.remove("listening"));
     if (micBtn) {
       micBtn.classList.toggle("listening", listening);
     }
     if (micLabel) {
-      micLabel.textContent = listening ? "Listening... Speak now" : "Tap microphone to speak";
+      micLabel.textContent = customLabel || (listening ? "Listening… tap again when finished" : "Tap to speak");
     }
   }
 
-  function speak(text) {
-    if (!state.settings.ttsEnabled || !window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = state.settings.primaryLanguage || "en-IN";
-    utterance.rate = 1.0;
-    window.speechSynthesis.speak(utterance);
+  async function speak(text, languageCode = listeningLanguage()) {
+    if (!state.settings.ttsEnabled || !text) return;
+    try {
+      const response = await fetch("/api/speech/synthesize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAuthToken()}` },
+        body: JSON.stringify({ text, languageCode })
+      });
+      if (!response.ok) throw new Error((await response.json()).error || "Voice playback failed");
+      const url = URL.createObjectURL(await response.blob());
+      activeAudio = new Audio(url);
+      activeAudio.onended = () => { URL.revokeObjectURL(url); activeAudio = null; };
+      await activeAudio.play();
+    } catch (error) {
+      showToast(`Audio reply unavailable: ${error.message}`, "warn");
+    }
   }
 
   // --- Voice Intent Handler ---
-  async function handleVoiceTranscript(rawText) {
+  async function handleVoiceTranscript(rawText, meta = {}) {
     const transcriptEl = document.getElementById("transcriptText");
-    if (transcriptEl) transcriptEl.textContent = `"${rawText}"`;
+    if (transcriptEl) transcriptEl.textContent = rawText;
 
     try {
-      const parsed = await apiPost("/api/agent/run", {
-        message: rawText,
-        catalog: state.inventory,
-        cart: state.cart,
-        speakerMode: state.speakerMode,
-        creditTotal: state.creditBook.reduce((sum, account) => sum + account.balance, 0),
-        creditAccounts: state.creditBook.length
-      });
+      updateMicUI(false, "Translating and understanding…");
+      const sourceLanguage = speakingLanguage();
+      const targetLanguage = listeningLanguage();
+      const [translation, parsed] = await Promise.all([
+        apiPost("/api/translate", { text: rawText, sourceLanguage, targetLanguage }),
+        apiPost("/api/agent/run", {
+          message: rawText,
+          catalog: state.inventory,
+          cart: state.cart,
+          speakerMode: state.speakerMode,
+          creditTotal: state.creditBook.reduce((sum, account) => sum + account.balance, 0),
+          creditAccounts: state.creditBook.length
+        })
+      ]);
       state.lastAgentRun = parsed;
-      renderAgentRun(parsed);
+      state.lastConversation = {
+        original: rawText,
+        translation: translation.translation,
+        sourceLanguage,
+        targetLanguage,
+        speakerMode: state.speakerMode,
+        speechProvider: meta.speechProvider || "Typed"
+      };
       processIntent(parsed, rawText);
+      renderConversationResult();
+      speak(translation.translation, targetLanguage);
     } catch (e) {
-      console.warn("Fallback to client parse", e);
-      fallbackParse(rawText);
+      console.warn("Conversation processing failed", e);
+      state.lastConversation = { original: rawText, translation: "Translation unavailable", sourceLanguage: speakingLanguage(), targetLanguage: listeningLanguage(), speakerMode: state.speakerMode, error: e.message };
+      renderConversationResult();
+      showToast(e.message, "warn");
+    } finally {
+      updateMicUI(false);
     }
   }
 
   function processIntent(parsed, rawText) {
     if (parsed.intent === "ADD_ITEM") {
-      let addedNames = [];
-      for (const item of parsed.items) {
-        addItemToCart(item.product.id, item.quantity);
-        addedNames.push(`${item.quantity} ${item.unit} ${item.product.name}`);
-      }
-      const msg = `Added: ${addedNames.join(", ")}`;
-      showToast(msg);
-      speak(msg);
-      persist();
-      renderVoiceCart();
+      state.pendingBillItems = parsed.items;
+      showToast("Product detected. Review before adding to the bill.");
     } else if (parsed.intent === "NEGOTIATE") {
       handleNegotiationOffer(parsed.product, parsed.offerPrice);
     } else if (parsed.intent === "REMOVE_ITEM") {
       removeItemFromCart(parsed.product.id);
-      const msg = `Removed ${parsed.product.name} from cart`;
+      const msg = `Removed ${parsed.product.name} from the bill`;
       showToast(msg);
       speak(msg);
       persist();
@@ -335,8 +423,7 @@
       state.cart = [];
       state.discount = 0;
       state.evaluatedOffer = null;
-      showToast("Cart cleared");
-      speak("Cart cleared");
+      showToast("Bill cleared");
       persist();
       renderVoiceCart();
     } else if (parsed.intent === "APPLY_DISCOUNT") {
@@ -350,20 +437,37 @@
       initiateCheckout(parsed.method || "UPI");
     } else if (parsed.intent === "INVENTORY_QUERY" || parsed.intent === "CREDIT_SUMMARY") {
       showToast(parsed.reply);
-      speak(parsed.reply);
     } else {
-      showToast(parsed.reply || `Heard: "${rawText}" (Try: "2 kg Ponni rice" or click chips below)`);
+      state.pendingBillItems = [];
+      showToast(parsed.reply || `I could not match "${rawText}" safely.`, "warn");
     }
   }
 
-  function renderAgentRun(run) {
-    const panel = document.getElementById("agentRunPanel");
-    if (!panel || !run) return;
+  function renderConversationResult() {
+    const panel = document.getElementById("conversationResult");
+    const turn = state.lastConversation;
+    if (!panel || !turn) return;
+    const pending = state.pendingBillItems || [];
     panel.innerHTML = `
-      <div class="agent-run-head"><span class="agent-live-dot"></span><strong>${escapeHtml(run.agentLabel || "Commerce agent")}</strong><span>${escapeHtml(run.source || "deterministic")} · ${Number(run.latencyMs || 0)} ms</span></div>
-      <p>${escapeHtml(run.reply || "Request routed")}</p>
-      <div class="agent-trace">${(run.trace || []).map(step => `<span><b>${escapeHtml(step.label)}</b><small>${escapeHtml(step.status)}</small></span>`).join("")}</div>
+      <div class="turn-heading"><span>${turn.speakerMode === "customer" ? "Customer said" : "Merchant said"}</span><small>${escapeHtml(languageName(turn.sourceLanguage))} · ${escapeHtml(turn.speechProvider || "Typed")}</small></div>
+      <p class="turn-original">${escapeHtml(turn.original)}</p>
+      <div class="translation-block"><span>Translation for ${turn.speakerMode === "customer" ? "merchant" : "customer"}</span><strong>${escapeHtml(turn.translation)}</strong><button id="replayTranslation" class="icon-btn" aria-label="Replay translated audio">▶</button></div>
+      ${pending.length ? `<div class="detected-items"><div><span>Detected for bill</span><strong>${pending.map(item => `${item.quantity} ${escapeHtml(item.unit)} ${escapeHtml(item.product.name)}`).join(", ")}</strong></div><button id="confirmDetectedBtn" class="btn primary">Confirm & add</button></div>` : state.lastAgentRun?.intent === "UNKNOWN" ? `<div class="clarify-note"><strong>Needs clarification</strong><span>${escapeHtml(state.lastAgentRun.reply)}</span></div>` : ""}
     `;
+    document.getElementById("replayTranslation")?.addEventListener("click", () => speak(turn.translation, turn.targetLanguage));
+    document.getElementById("confirmDetectedBtn")?.addEventListener("click", () => {
+      const added = [...state.pendingBillItems];
+      added.forEach(item => addItemToCart(item.product.id, item.quantity));
+      state.pendingBillItems = [];
+      renderConversationResult();
+      renderVoiceCart();
+      showToast(`${added.length} item${added.length === 1 ? "" : "s"} added to the bill`);
+    });
+  }
+
+  function languageName(code) {
+    const language = LANGUAGES.find(item => item[0] === code);
+    return language ? `${language[1]} (${language[2]})` : code;
   }
 
   function fallbackParse(text) {
@@ -740,19 +844,15 @@
       return;
     }
     document.body.classList.remove("auth-screen");
-    const hash = window.location.hash.slice(2) || "dashboard";
-    const route = hash.split("?")[0] || "dashboard";
+    const hash = window.location.hash.slice(2) || "voice";
+    const route = hash.split("?")[0] || "voice";
     updateNav(route);
 
-    if (route === "dashboard") renderDashboard();
-    else if (route === "voice") renderVoiceSale();
+    if (route === "dashboard" || route === "voice") renderVoiceSale();
     else if (route === "inventory") renderInventory();
     else if (route === "orders") renderOrders();
-    else if (route === "credit") renderCreditBook();
-    else if (route === "analytics") renderAnalytics();
-    else if (route === "agents") renderAgents();
     else if (route === "settings") renderSettings();
-    else renderDashboard();
+    else renderVoiceSale();
   }
 
   function renderLogin() {
@@ -798,7 +898,7 @@
         state.authenticated = true;
         state.authUser = result.user;
         await hydrateState();
-        window.location.hash = "#/dashboard";
+        window.location.hash = "#/voice";
         updateHeader();
         renderRoute();
         showToast("Signed in securely");
@@ -906,71 +1006,73 @@
 
   // 2. VOICE SALE
   function renderVoiceSale() {
+    const todayKey = new Date().toLocaleDateString("en-CA");
+    const todayOrders = state.orders.filter(order => new Date(order.date).toLocaleDateString("en-CA") === todayKey);
+    const todaySales = todayOrders.reduce((sum, order) => sum + order.total, 0);
+    const lowStockCount = state.inventory.filter(product => product.stock < 15).length;
+    const languageOptions = selected => LANGUAGES.map(([code, english, native]) => `<option value="${code}" ${code === selected ? "selected" : ""}>${english} · ${native}</option>`).join("");
     appContainer.innerHTML = `
-      <div class="page-head">
+      <div class="page-head counter-head">
         <div>
-          <div class="eyebrow">New transaction</div>
-          <h1>Voice Sale Counter</h1>
-          <p>Capture items, review policy-safe prices, then confirm the sale.</p>
+          <div class="eyebrow">Multilingual counter</div>
+          <h1>Listen. Translate. Sell.</h1>
+          <p>Help customers in their language and turn confirmed requests into a bill.</p>
         </div>
-        <div style="display:flex;gap:10px;">
-          <button id="clearCartBtn" class="btn secondary">Clear Cart</button>
-        </div>
+        <button id="clearCartBtn" class="btn secondary">Clear bill</button>
+      </div>
+
+      <div class="counter-summary" aria-label="Today at a glance">
+        <div><span>Today</span><strong>₹${todaySales.toLocaleString("en-IN")}</strong></div>
+        <div><span>Completed sales</span><strong>${todayOrders.length}</strong></div>
+        <div><span>Low stock</span><strong>${lowStockCount}</strong></div>
+        <div class="speech-ready"><span>Speech</span><strong>Gnani ready</strong></div>
       </div>
 
       <div class="voice-layout">
-        <!-- Voice Stage -->
         <div class="voice-stage">
-          <div class="language-row">
-            <div class="lang-pill">
-              Lang: <strong>${state.settings.primaryLanguage === "ta-IN" ? "Tamil (தமிழ்)" : state.settings.primaryLanguage === "hi-IN" ? "Hindi (हिन्दी)" : "English (Indian)"}</strong>
+          <div class="language-pair">
+            <label><span>Merchant understands</span><select id="merchantLanguage">${languageOptions(state.settings.merchantLanguage)}</select></label>
+            <div class="language-bridge" aria-hidden="true">⇄</div>
+            <label><span>Customer speaks</span><select id="customerLanguage">${languageOptions(state.settings.customerLanguage)}</select></label>
+          </div>
+
+          <div class="speaker-controls" aria-label="Choose who is speaking">
+            <button id="customerMicBtn" class="speaker-card ${state.speakerMode === "customer" ? "active" : ""}">
+              <span class="speaker-icon">C</span>
+              <span><strong>Customer speaks</strong><small>${escapeHtml(languageName(state.settings.customerLanguage))}</small></span>
+              <span class="mini-mic">●</span>
+            </button>
+            <button id="merchantMicBtn" class="speaker-card ${state.speakerMode === "merchant" ? "active" : ""}">
+              <span class="speaker-icon">M</span>
+              <span><strong>Merchant replies</strong><small>${escapeHtml(languageName(state.settings.merchantLanguage))}</small></span>
+              <span class="mini-mic">●</span>
+            </button>
+          </div>
+
+          <div class="speech-status">
+            <div class="wave"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div><strong id="micLabel">Tap either speaker to begin</strong><small>Tap again to finish · maximum 20 seconds</small></div>
+          </div>
+
+          <div id="conversationResult" class="conversation-result">
+            <div class="conversation-empty">
+              <span class="conversation-mark">“</span>
+              <div><strong>Ready for the next customer</strong><p>MarketVoice translates both sides. Products are added only after you confirm the exact match.</p></div>
             </div>
-            <div class="lang-pill">
-              Runtime: <strong>Agent supervisor</strong>
-            </div>
           </div>
 
-          <div id="agentRunPanel" class="agent-run-panel">
-            <div class="agent-run-head"><span class="agent-live-dot"></span><strong>Supervisor ready</strong><span>Waiting for a request</span></div>
-            <p>Requests are routed to a specialist agent. Business mutations remain policy-controlled.</p>
+          <form id="typedCommandForm" class="typed-command counter-type">
+            <label for="typedCommand">Type when the counter is noisy</label>
+            <div><input id="typedCommand" autocomplete="off" placeholder="Enter the exact spoken sentence"><button class="btn primary" type="submit">Translate</button></div>
+          </form>
+          <div class="quick-chips demo-phrases">
+            <span>Demo phrases</span>
+            <button data-role="customer" data-language="hi-IN" data-chip="मुझे दो किलो पोन्नी चावल चाहिए">Hindi customer · 2 kg rice</button>
+            <button data-role="customer" data-language="ta-IN" data-chip="ஒரு லிட்டர் தேங்காய் எண்ணெய்">Tamil · 1 L coconut oil</button>
+            <button data-role="customer" data-language="en-IN" data-chip="Can you give Ponni Rice for 45 rupees?">English · negotiate rice</button>
           </div>
-
-          <div class="speaker-toggle">
-            <button id="spkCustomer" class="${state.speakerMode === "customer" ? "active" : ""}">Customer Query / Offer</button>
-            <button id="spkMerchant" class="${state.speakerMode === "merchant" ? "active" : ""}">Merchant Quick Add</button>
-          </div>
-
-          <div class="mic-zone">
-            <button id="micBtn" class="mic ${state.isListening ? "listening" : ""}" title="Click to speak" aria-label="Start voice input"><span aria-hidden="true">●</span></button>
-            <div class="mic-label" id="micLabel">${state.isListening ? "Listening... Speak now" : "Tap microphone to speak"}</div>
-            <div class="mic-sub">Speak items, quantities, or bargain offers in Tamil, Hindi, or English</div>
-            <div class="wave">
-              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-            </div>
-          </div>
-
-          <div class="transcript">
-            <small>Live Speech Transcript / Parsed Intent</small>
-            <span id="transcriptText">"Tap mic and say '2 kg Ponni Rice' or click quick chips below"</span>
-          </div>
-
-           <div class="quick-chips">
-            <button data-chip="2 kg Ponni Rice">2 kg Ponni Rice</button>
-            <button data-chip="1 litre Groundnut Oil">1 L oil</button>
-            <button data-chip="1 packet Tata Salt">Tata Salt</button>
-            <button data-chip="Customer says rice for 45">Rice offer · ₹45</button>
-            <button data-chip="Toor Dal for 120">Dal offer · ₹120</button>
-            <button data-chip="Discount 15 rupees">Discount · ₹15</button>
-            <button data-chip="Clear cart">Clear cart</button>
-            <button data-chip="Checkout UPI">Complete with UPI</button>
-           </div>
-           <form id="typedCommandForm" class="typed-command">
-             <label for="typedCommand">Type instead</label>
-             <div><input id="typedCommand" autocomplete="off" placeholder="e.g. 2 kg rice and 1 packet salt"><button class="btn orange" type="submit">Run</button></div>
-           </form>
         </div>
 
-        <!-- Cart Panel -->
         <div class="card cart-panel">
           <div class="section-title">
             <h2>Current Bill</h2>
@@ -979,20 +1081,37 @@
           <div id="cartList" class="cart-list"></div>
           <div id="negotiationArea"></div>
           <div id="cartTotals" class="cart-totals"></div>
-          <div style="margin-top:15px;display:flex;flex-direction:column;gap:8px;">
-            <button id="payUpiBtn" class="btn primary" style="width:100%;font-size:1.05rem;">Create UPI request</button>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <button id="payCashBtn" class="btn secondary">Cash</button>
-              <button id="payKhataBtn" class="btn secondary">Add to credit</button>
+          <div class="bill-actions">
+            <button id="payCashBtn" class="btn primary">Complete cash sale</button>
+            <div>
+              <button id="payUpiBtn" class="btn secondary">UPI request</button>
+              <button id="payKhataBtn" class="btn secondary">Credit sale</button>
             </div>
           </div>
         </div>
       </div>
     `;
 
-    // Wire Voice buttons
-    const micBtn = document.getElementById("micBtn");
-    if (micBtn) micBtn.addEventListener("click", toggleSpeech);
+    const useSpeaker = role => {
+      state.speakerMode = role;
+      toggleSpeech();
+      document.getElementById("customerMicBtn")?.classList.toggle("active", role === "customer");
+      document.getElementById("merchantMicBtn")?.classList.toggle("active", role === "merchant");
+    };
+    document.getElementById("customerMicBtn")?.addEventListener("click", () => useSpeaker("customer"));
+    document.getElementById("merchantMicBtn")?.addEventListener("click", () => useSpeaker("merchant"));
+
+    document.getElementById("merchantLanguage")?.addEventListener("change", event => {
+      state.settings.merchantLanguage = event.target.value;
+      state.settings.primaryLanguage = event.target.value;
+      persist();
+      renderVoiceSale();
+    });
+    document.getElementById("customerLanguage")?.addEventListener("change", event => {
+      state.settings.customerLanguage = event.target.value;
+      persist();
+      renderVoiceSale();
+    });
 
     const clearCartBtn = document.getElementById("clearCartBtn");
     if (clearCartBtn) clearCartBtn.addEventListener("click", () => {
@@ -1003,26 +1122,16 @@
       renderVoiceCart();
     });
 
-    const spkCustomer = document.getElementById("spkCustomer");
-    const spkMerchant = document.getElementById("spkMerchant");
-    if (spkCustomer && spkMerchant) {
-      spkCustomer.addEventListener("click", () => {
-        state.speakerMode = "customer";
-        spkCustomer.classList.add("active");
-        spkMerchant.classList.remove("active");
-      });
-      spkMerchant.addEventListener("click", () => {
-        state.speakerMode = "merchant";
-        spkMerchant.classList.add("active");
-        spkCustomer.classList.remove("active");
-      });
-    }
-
-    // Quick chips
     document.querySelectorAll(".quick-chips button").forEach(btn => {
       btn.addEventListener("click", () => {
+        state.speakerMode = btn.dataset.role || "customer";
+        if (btn.dataset.language && state.speakerMode === "customer") {
+          state.settings.customerLanguage = btn.dataset.language;
+          const selector = document.getElementById("customerLanguage");
+          if (selector) selector.value = btn.dataset.language;
+        }
         const text = btn.dataset.chip;
-        handleVoiceTranscript(text);
+        handleVoiceTranscript(text, { speechProvider: "Demo phrase" });
       });
     });
 
@@ -1031,7 +1140,7 @@
       const input = document.getElementById("typedCommand");
       const text = input.value.trim();
       if (!text) return;
-      handleVoiceTranscript(text);
+      handleVoiceTranscript(text, { speechProvider: "Typed" });
       input.value = "";
     });
 
@@ -1046,7 +1155,7 @@
     if (payKhataBtn) payKhataBtn.addEventListener("click", initiateKhataCheckout);
 
     renderVoiceCart();
-    if (state.lastAgentRun) renderAgentRun(state.lastAgentRun);
+    if (state.lastConversation) renderConversationResult();
   }
 
   function renderVoiceCart() {
@@ -1077,7 +1186,7 @@
     // Cart Lines
     listEl.innerHTML = state.cart.map(item => `
       <div class="cart-line">
-        <div class="product-icon" style="font-size:1.1rem;">${item.name.toLowerCase().includes("rice") ? "🌾" : item.name.toLowerCase().includes("oil") ? "🛢️" : item.name.toLowerCase().includes("dal") ? "🥣" : "📦"}</div>
+        <div class="product-icon" style="font-size:1.1rem;">${item.name.toLowerCase().includes("coconut") ? "🥥" : item.name.toLowerCase().includes("rice") ? "🌾" : item.name.toLowerCase().includes("oil") ? "🛢️" : item.name.toLowerCase().includes("dal") ? "🥣" : "📦"}</div>
         <div>
           <strong>${item.name}</strong>
           <small>₹${item.unitPrice} / ${item.unit}</small>
@@ -1767,7 +1876,7 @@
           <div class="integration-row"><span class="provider-mark">S</span><div><strong>SQLite</strong><small>Prototype database</small></div><span id="statusDatabase" class="status-label">Checking…</span></div>
           <div class="integration-row"><span class="provider-mark">J</span><div><strong>JWT login</strong><small>Local merchant access</small></div><span id="statusAuth" class="status-label">Checking…</span></div>
         </div>
-        <p class="integration-note">A detected key means configured—not active. Complete the server adapters described in <code>docs/API_SETUP.md</code> before production use.</p>
+        <p class="integration-note">Speech and translation run through the server so provider keys never reach the browser.</p>
       </div>
 
       <div class="settings-grid">
@@ -1797,16 +1906,8 @@
                 <label>Default Gross Margin Floor (%)</label>
                 <input type="number" id="setDefaultMargin" value="${state.settings.defaultMargin}" min="5" max="80" required>
               </div>
-              <div class="field">
-                <label>Primary Speech Language</label>
-                <select id="setLanguage">
-                  <option value="ta-IN" ${state.settings.primaryLanguage === "ta-IN" ? "selected" : ""}>Tamil (ta-IN)</option>
-                  <option value="hi-IN" ${state.settings.primaryLanguage === "hi-IN" ? "selected" : ""}>Hindi (hi-IN)</option>
-                  <option value="te-IN" ${state.settings.primaryLanguage === "te-IN" ? "selected" : ""}>Telugu (te-IN)</option>
-                  <option value="kn-IN" ${state.settings.primaryLanguage === "kn-IN" ? "selected" : ""}>Kannada (kn-IN)</option>
-                  <option value="en-IN" ${state.settings.primaryLanguage === "en-IN" ? "selected" : ""}>English - Indian (en-IN)</option>
-                </select>
-              </div>
+              <div class="field"><label>Merchant language</label><select id="setMerchantLanguage">${LANGUAGES.map(([code, english, native]) => `<option value="${code}" ${state.settings.merchantLanguage === code ? "selected" : ""}>${english} · ${native}</option>`).join("")}</select></div>
+              <div class="field"><label>Default customer language</label><select id="setCustomerLanguage">${LANGUAGES.map(([code, english, native]) => `<option value="${code}" ${state.settings.customerLanguage === code ? "selected" : ""}>${english} · ${native}</option>`).join("")}</select></div>
               <div class="field full" style="display:flex;align-items:center;gap:10px;margin-top:6px;">
                 <input type="checkbox" id="setTts" ${state.settings.ttsEnabled ? "checked" : ""} style="width:20px;height:20px;">
                 <label for="setTts" style="margin:0;cursor:pointer;">Enable Voice Speech Synthesis (Speaks confirmations & counter-offers back)</label>
@@ -1840,7 +1941,9 @@
         state.settings.location = document.getElementById("setLocation").value.trim();
         state.settings.upiId = document.getElementById("setUpiId").value.trim();
         state.settings.defaultMargin = parseFloat(document.getElementById("setDefaultMargin").value);
-        state.settings.primaryLanguage = document.getElementById("setLanguage").value;
+        state.settings.merchantLanguage = document.getElementById("setMerchantLanguage").value;
+        state.settings.customerLanguage = document.getElementById("setCustomerLanguage").value;
+        state.settings.primaryLanguage = state.settings.merchantLanguage;
         state.settings.ttsEnabled = document.getElementById("setTts").checked;
 
         persist();

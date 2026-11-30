@@ -7,6 +7,8 @@ const crypto = require("node:crypto");
 const commerce = require("./lib/commerce");
 const nlp = require("./lib/nlp");
 const { runCommerceAgent, usableModel } = require("./lib/agent");
+const { translateText } = require("./lib/translate");
+const { transcribeAudio, synthesizeSpeech } = require("./lib/gnani");
 
 function loadLocalEnv() {
   const envPath = path.join(__dirname, ".env");
@@ -49,11 +51,33 @@ const send = (res, status, body, type = "application/json; charset=utf-8") => {
   res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
   res.end(type.startsWith("application/json") ? JSON.stringify(body) : body);
 };
+const sendBuffer = (res, status, body, type) => {
+  res.writeHead(status, { "Content-Type": type, "Content-Length": body.length, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+  res.end(body);
+};
 const readJson = req => new Promise((resolve, reject) => {
   let data = "";
   req.on("data", chunk => { data += chunk; if (data.length > 1_000_000) reject(new Error("Request too large")); });
   req.on("end", () => { try { resolve(data ? JSON.parse(data) : {}); } catch { reject(new Error("Invalid JSON")); } });
   req.on("error", reject);
+});
+const readBuffer = (req, maxBytes = 8_000_000) => new Promise((resolve, reject) => {
+  const chunks = [];
+  let size = 0;
+  let failed = false;
+  req.on("data", chunk => {
+    if (failed) return;
+    size += chunk.length;
+    if (size > maxBytes) {
+      failed = true;
+      reject(new Error("Audio exceeds the 8 MB limit"));
+      req.destroy();
+      return;
+    }
+    chunks.push(chunk);
+  });
+  req.on("end", () => { if (!failed) resolve(Buffer.concat(chunks)); });
+  req.on("error", error => { if (!failed) reject(error); });
 });
 
 const encode = value => Buffer.from(typeof value === "string" ? value : JSON.stringify(value)).toString("base64url");
@@ -133,7 +157,7 @@ const server = http.createServer(async (req, res) => {
     });
     if (req.method === "GET" && pathname === "/api/config/status") return send(res, 200, {
       mode: "local-demo",
-      integrationsActive: false,
+      integrationsActive: Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY),
       storage: "sqlite",
       configured: {
         auth: true,
@@ -168,6 +192,24 @@ const server = http.createServer(async (req, res) => {
       });
       const audit = store.recordAgentRun(req.auth.sub, { message, ...result, status: "completed" });
       return send(res, 200, { ...result, runId: audit.id, createdAt: audit.createdAt });
+    }
+    if (req.method === "POST" && pathname === "/api/translate") {
+      const result = await translateText(await readJson(req));
+      return send(res, 200, result);
+    }
+    if (req.method === "POST" && pathname === "/api/speech/transcribe") {
+      const contentType = String(req.headers["content-type"] || "");
+      if (!contentType.startsWith("audio/wav")) return send(res, 415, { error: "Send recorded audio as WAV" });
+      const result = await transcribeAudio({
+        audio: await readBuffer(req),
+        languageCode: requestUrl.searchParams.get("language") || "indic-auto",
+        contentType: "audio/wav"
+      });
+      return send(res, 200, result);
+    }
+    if (req.method === "POST" && pathname === "/api/speech/synthesize") {
+      const result = await synthesizeSpeech(await readJson(req));
+      return sendBuffer(res, 200, result.audio, result.contentType);
     }
     if (req.method === "GET" && pathname === "/api/agent/runs") {
       return send(res, 200, { runs: store.listAgentRuns(req.auth.sub, requestUrl.searchParams.get("limit")) });

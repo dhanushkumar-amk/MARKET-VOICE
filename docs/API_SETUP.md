@@ -1,6 +1,6 @@
 # MarketVoice provider setup
 
-This guide separates **credential setup** from **integration completion**. The current repository detects credentials securely and reports readiness in Settings, but it still runs as a local demo: browser speech, local storage, and the deterministic Node commerce API. Provider keys are never sent to the browser.
+This guide separates **credential setup** from **integration completion**. The current repository uses Gemini for schema-constrained agent routing and SQLite for persistence while retaining deterministic Node commerce tools. Gnani credentials have been verified separately, but the browser voice UI still uses browser speech. Provider keys are never sent to the browser.
 
 ## 1. Create the local environment file
 
@@ -78,7 +78,7 @@ GEMINI_API_KEY=your_key_here
 GEMINI_MODEL=your_enabled_model
 ```
 
-Use the current [Gemini API getting-started guide](https://ai.google.dev/gemini-api/docs/get-started). The production adapter must request structured output, validate it against an allowlisted schema, limit retries and steps, and send only the minimum required commerce context. Money, stock, permissions, and approvals must remain deterministic server code—not LLM decisions.
+Use the current [Gemini API getting-started guide](https://ai.google.dev/gemini-api/docs/get-started). The implemented supervisor requests schema-constrained output, validates intents, product IDs, quantities, methods, and numeric bounds, and sends only a public catalogue projection. Provider failure automatically uses the deterministic multilingual parser. Money, stock, permissions, and approvals remain deterministic server code—not LLM decisions.
 
 ## 6. Neon PostgreSQL (future production option)
 
@@ -121,7 +121,7 @@ Then verify:
 | Typed multilingual catalogue parsing | Implemented and tested locally |
 | Browser speech demo | Implemented; not Gnani |
 | Gnani STT/TTS | Credential detection only |
-| Gemini agent | Credential detection only |
+| Gemini supervisor and specialist routing | Implemented with structured output and deterministic fallback |
 | Local JWT authentication | Implemented and tested |
 | SQLite prototype persistence | Implemented and tested locally |
 | Neon persistence and migrations | Deferred production option |

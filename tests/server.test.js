@@ -171,6 +171,19 @@ test("POST /api/parse processes voice text into structured intent", async () => 
   assert.equal(res.data.items[0].quantity, 2);
 });
 
+test("POST /api/translate preserves a same-language counter turn", async () => {
+  const res = await request("/api/translate", "POST", { text: "2 kg Ponni Rice", sourceLanguage: "en-IN", targetLanguage: "en-IN" });
+  assert.equal(res.status, 200);
+  assert.equal(res.data.translation, "2 kg Ponni Rice");
+  assert.equal(res.data.source, "same-language");
+});
+
+test("speech endpoint rejects unsupported browser audio before provider use", async () => {
+  const res = await request("/api/speech/transcribe?language=ta-IN", "POST", {});
+  assert.equal(res.status, 415);
+  assert.match(res.data.error, /WAV/);
+});
+
 test("POST /api/negotiate evaluates customer price against margin floor", async () => {
   const res = await request("/api/negotiate", "POST", {
     cost: 38,

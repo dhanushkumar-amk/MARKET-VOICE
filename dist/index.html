@@ -12,18 +12,14 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div class="shell">
     <aside class="sidebar" aria-label="Primary navigation">
-      <a class="brand" href="#/dashboard" aria-label="MarketVoice home">
+      <a class="brand" href="#/voice" aria-label="MarketVoice counter">
         <span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4m4-8v12m4-16v20m4-16v12m4-8v4"/></svg></span>
-        <span><strong>MarketVoice</strong><small>Agentic commerce</small></span>
+        <span><strong>MarketVoice</strong><small>Voice commerce</small></span>
       </a>
       <nav id="nav">
-        <a href="#/dashboard" data-route="dashboard"><span>◇</span> Overview</a>
-        <a href="#/voice" data-route="voice"><span>●</span> Voice sale</a>
+        <a href="#/voice" data-route="voice"><span>●</span> Counter</a>
         <a href="#/inventory" data-route="inventory"><span>□</span> Inventory</a>
         <a href="#/orders" data-route="orders"><span>≡</span> Orders</a>
-        <a href="#/credit" data-route="credit"><span>₹</span> Credit book</a>
-        <a href="#/analytics" data-route="analytics"><span>⌁</span> Analytics</a>
-        <a href="#/agents" data-route="agents"><span>✦</span> Agent activity</a>
         <a href="#/settings" data-route="settings"><span>○</span> Settings</a>
       </nav>
       <div class="sidebar-foot"><span class="online-dot"></span><div><strong>Local prototype</strong><small>SQLite database</small></div></div>
@@ -33,18 +29,16 @@
       <header class="topbar">
         <button id="menuBtn" class="icon-btn menu-btn" aria-label="Open menu">☰</button>
         <div class="merchant-mini"><div class="avatar">SM</div><div><strong id="headerBusiness">Sri Murugan Store</strong><small>Chennai · Tamil Nadu</small></div></div>
-        <div class="top-actions"><span class="sync-pill"><span class="online-dot"></span> SQLite ready</span><button class="text-btn" id="logoutBtn" type="button">Sign out</button><button class="icon-btn" id="helpBtn" aria-label="Show demo help">?</button></div>
+        <div class="top-actions"><span class="sync-pill"><span class="online-dot"></span> SQLite ready</span><a href="#/settings" class="icon-btn settings-link" aria-label="Open settings">⚙</a><button class="text-btn" id="logoutBtn" type="button">Sign out</button><button class="icon-btn" id="helpBtn" aria-label="Show demo help">?</button></div>
       </header>
       <section id="app" tabindex="-1"></section>
     </main>
   </div>
 
   <div class="mobile-nav" aria-label="Mobile navigation">
-    <a href="#/dashboard" data-route="dashboard">⌂<small>Home</small></a>
     <a href="#/inventory" data-route="inventory">▦<small>Stock</small></a>
-    <a class="voice-tab" href="#/voice" data-route="voice"><span>◉</span><small>Speak</small></a>
+    <a class="voice-tab" href="#/voice" data-route="voice"><span>◉</span><small>Counter</small></a>
     <a href="#/orders" data-route="orders">▤<small>Orders</small></a>
-    <a href="#/analytics" data-route="analytics">⌁<small>Insights</small></a>
   </div>
 
   <dialog id="modal"><button class="modal-close" data-close aria-label="Close">×</button><div id="modalBody"></div></dialog>

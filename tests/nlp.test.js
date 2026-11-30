@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { matchProduct, parseQuantity, parseVoiceInput } = require("../lib/nlp");
+const { matchProduct, resolveProduct, parseQuantity, parseVoiceInput } = require("../lib/nlp");
 
 test("matchProduct resolves exact and alias names across languages", () => {
   const rice = matchProduct("ponni rice");
@@ -26,14 +26,24 @@ test("parseQuantity resolves numeric quantities, units, and word representations
   assert.deepEqual(parseQuantity("aadha"), { quantity: 0.5, unit: "unit" });
 });
 
-test("parseVoiceInput parses single and compound items to add", () => {
-  const res1 = parseVoiceInput("2 kg Ponni Rice and 1 litre oil");
+test("parseVoiceInput parses single and compound exact items to add", () => {
+  const res1 = parseVoiceInput("2 kg Ponni Rice and 1 litre Groundnut Oil");
   assert.equal(res1.intent, "ADD_ITEM");
   assert.equal(res1.items.length, 2);
   assert.equal(res1.items[0].product.name, "Ponni Rice");
   assert.equal(res1.items[0].quantity, 2);
   assert.equal(res1.items[1].product.name, "Groundnut Oil");
   assert.equal(res1.items[1].quantity, 1);
+});
+
+test("generic oil is never guessed and Tamil coconut oil resolves correctly", () => {
+  assert.equal(matchProduct("one litre oil"), null);
+  assert.equal(resolveProduct("oil").status, "not_found");
+  const coconut = parseVoiceInput("ஒரு லிட்டர் தேங்காய் எண்ணெய்");
+  assert.equal(coconut.intent, "ADD_ITEM");
+  assert.equal(coconut.items[0].product.id, "prod-oil-coconut");
+  assert.equal(coconut.items[0].quantity, 1);
+  assert.notEqual(coconut.items[0].product.id, "prod-oil-groundnut");
 });
 
 test("parseVoiceInput parses negotiation intent with offer price", () => {
