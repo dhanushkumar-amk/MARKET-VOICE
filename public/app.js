@@ -401,9 +401,25 @@
       const url = URL.createObjectURL(await response.blob());
       activeAudio = new Audio(url);
       activeAudio.onended = () => { URL.revokeObjectURL(url); activeAudio = null; };
-      await activeAudio.play();
+      try {
+        await activeAudio.play();
+      } catch (error) {
+        URL.revokeObjectURL(url);
+        activeAudio = null;
+        throw error;
+      }
     } catch (error) {
-      showToast(`Audio reply unavailable: ${error.message}`, "warn");
+      if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = languageCode;
+        utterance.onerror = event => {
+          if (!["canceled", "interrupted"].includes(event.error)) showToast("Playback unavailable. Check the device voice for this language.", "warn");
+        };
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(utterance);
+        return;
+      }
+      showToast("Playback unavailable on this device. The translation is shown below.", "warn");
     }
   }
 
@@ -500,7 +516,7 @@
       <div class="turn-heading"><span>${turn.speakerMode === "customer" ? "Customer said" : "Merchant said"}</span><small>${escapeHtml(languageName(turn.sourceLanguage))} · ${escapeHtml(turn.speechProvider || "Typed")}</small></div>
       <p class="turn-original">${escapeHtml(turn.original)}</p>
       <div class="translation-block"><span>Translation for ${turn.speakerMode === "customer" ? "merchant" : "customer"}</span><strong>${escapeHtml(turn.translation || turn.translationError || "Translation unavailable")}</strong>${turn.translation && state.settings.ttsEnabled ? '<button id="replayTranslation" class="icon-btn" aria-label="Replay translated audio">▶</button>' : ""}</div>
-      ${pending.length ? `<div class="detected-items"><div><span>Detected for bill</span><strong>${pending.map(item => `${item.quantity} ${escapeHtml(item.unit)} ${escapeHtml(item.product.name)}`).join(", ")}</strong></div><button id="confirmDetectedBtn" class="btn primary">Confirm & add</button></div>` : state.lastAgentRun?.intent === "UNKNOWN" ? `<div class="clarify-note"><strong>Needs clarification</strong><span>${escapeHtml(state.lastAgentRun.reply)}</span></div>` : ""}
+      ${pending.length ? `<div class="detected-items"><div><span>Items to add</span><ul class="review-items">${pending.map(item => `<li><strong>${escapeHtml(item.product.name)}</strong><small>${item.quantity} ${escapeHtml(item.unit)}</small></li>`).join("")}</ul></div><button id="confirmDetectedBtn" class="btn primary">Confirm & add</button></div>` : state.lastAgentRun?.intent === "UNKNOWN" ? `<div class="clarify-note"><strong>Needs clarification</strong><span>${escapeHtml(state.lastAgentRun.reply)}</span></div>` : ""}
     `;
     document.getElementById("replayTranslation")?.addEventListener("click", () => speak(turn.translation, turn.targetLanguage));
     document.getElementById("confirmDetectedBtn")?.addEventListener("click", () => {
