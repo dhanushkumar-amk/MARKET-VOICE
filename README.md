@@ -17,6 +17,24 @@ MarketVoice AI is a **multilingual, voice-first commerce copilot for Indian kira
 
 ---
 
+## The Problem
+
+In India, customers and shopkeepers often speak different languages—even when standing at the exact same counter. A customer might ask for groceries in Tamil, Hindi, or Telugu while the merchant is more comfortable in another language.
+
+In a busy neighborhood kirana store, even a small misunderstanding about a **product, quantity, or price** slows down the queue. At the same time, the merchant has to juggle:
+- Preparing accurate bills without manual calculation errors
+- Protecting profit margins during verbal price bargaining
+- Tracking remaining stock and customer credit (*khata*) while helping the next person
+
+## Our Solution
+
+**MarketVoice AI** bridges the counter language gap with a **voice-first, multilingual point-of-sale app** built for Indian neighborhood shops:
+1. **Speak Naturally in 10 Indian Languages:** Customer and seller each use their preferred language; Gnani STT/TTS and Gemini/OpenRouter translation bridge both sides in real time.
+2. **Smart Extraction + Merchant Approval:** The commerce agent extracts exact products and quantities, flags any unclear item for one-tap clarification, and **never** alters the bill until the merchant clicks **Confirm & add**.
+3. **Complete Store Operations in One Place:** Enforces deterministic margin floors during bargaining, generates digital receipts and UPI payment requests, updates inventory atomically, and tracks customer credit in SQLite.
+
+---
+
 ## Key Capabilities
 
 - **Bilingual Voice Bridge (10 Indian Languages):** Independent merchant and customer language selectors powered by Gnani STT/TTS and Gemini/OpenRouter translation, with a typed command fallback for noisy counters.
