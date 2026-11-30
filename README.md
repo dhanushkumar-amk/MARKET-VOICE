@@ -10,7 +10,9 @@ MarketVoice AI is a **multilingual, voice-first commerce copilot for Indian kira
 
 ![MarketVoice Counter UI](docs/media/marketvoice-counter.png)
 
-- **Demo Video:** [Watch MarketVoice.mp4](docs/media/MarketVoice.mp4)
+- **Live App:** [https://marketvoice-api.onrender.com](https://marketvoice-api.onrender.com) | **Landing Page:** [/landing.html](https://marketvoice-api.onrender.com/landing.html)
+- **YouTube Demo:** [https://youtu.be/ud89DoS8wss](https://youtu.be/ud89DoS8wss)
+- **Local Video:** [marketvoice-demo-3min.mp4](docs/media/marketvoice-demo-3min.mp4) | [MarketVoice.mp4](docs/media/MarketVoice.mp4)
 - **Pitch Deck:** [MarketVoice Pitch (PDF)](docs/marketvoice-pitch.pdf) | [Interactive HTML Deck](docs/pitch-deck.html)
 
 ---
@@ -61,13 +63,22 @@ Password: marketvoice-demo
 4. Test margin protection with `Can you give Ponni Rice for 45 rupees?`.
 5. Complete checkout with **Cash**, **UPI request**, or **Credit sale**, then check **Inventory**, **Orders**, and **Credit book**.
 
-### Option 2: Docker Compose
+### Option 2: Docker Compose (Zero-Secret Start)
 
 ```powershell
 docker compose up -d --build --wait
 ```
 
-Open [http://127.0.0.1:3000](http://127.0.0.1:3000). SQLite data persists in the `marketvoice-data` Docker volume.
+If port `3000` is already in use on your machine, run on port `3001`:
+
+```powershell
+$env:MARKETVOICE_PORT="3001"
+docker compose up -d --build --wait
+```
+
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000) (or `http://127.0.0.1:3001`). SQLite data persists in the `marketvoice-data` Docker volume, and the app starts cleanly with zero required secret keys.
+
+> **Live & Judge Login:** Email `merchant@marketvoice.local` · Local/Docker password `marketvoice-demo` · Live link password `MarketVoice@2026` (all copyable on the sign-in screen).
 
 ---
 
