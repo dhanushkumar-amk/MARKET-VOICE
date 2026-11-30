@@ -7,10 +7,38 @@ const crypto = require("node:crypto");
 const commerce = require("./lib/commerce");
 const nlp = require("./lib/nlp");
 
+function loadLocalEnv() {
+  const envPath = path.join(__dirname, ".env");
+  if (!fs.existsSync(envPath)) return;
+  for (const rawLine of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const separator = line.indexOf("=");
+    if (separator < 1) continue;
+    const key = line.slice(0, separator).trim();
+    let value = line.slice(separator + 1).trim();
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
+    if (!(key in process.env)) process.env[key] = value;
+  }
+}
+
+loadLocalEnv();
+
 const ROOT = path.join(__dirname, "dist");
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "127.0.0.1";
+const APP_ENV = process.env.APP_ENV || "development";
+const AUTH_EMAIL = process.env.AUTH_EMAIL || "merchant@marketvoice.local";
+const AUTH_PASSWORD = process.env.AUTH_PASSWORD || "marketvoice-demo";
+const JWT_SECRET = process.env.JWT_SECRET || "marketvoice-local-development-secret-change-me";
+const JWT_EXPIRES_SECONDS = Math.min(Math.max(Number(process.env.JWT_EXPIRES_SECONDS || 28800), 300), 86400);
+const JWT_ISSUER = "marketvoice-local";
+const JWT_AUDIENCE = "marketvoice-web";
 const seenCheckouts = new Map();
+
+if (APP_ENV === "production" && (!process.env.JWT_SECRET || JWT_SECRET.length < 32 || !process.env.AUTH_PASSWORD)) {
+  throw new Error("Production requires JWT_SECRET (32+ characters) and AUTH_PASSWORD");
+}
 
 const types = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".json": "application/json" };
 const send = (res, status, body, type = "application/json; charset=utf-8") => {
@@ -24,17 +52,98 @@ const readJson = req => new Promise((resolve, reject) => {
   req.on("error", reject);
 });
 
+const encode = value => Buffer.from(typeof value === "string" ? value : JSON.stringify(value)).toString("base64url");
+const constantTimeEqual = (left, right) => {
+  const leftHash = crypto.createHash("sha256").update(String(left)).digest();
+  const rightHash = crypto.createHash("sha256").update(String(right)).digest();
+  return crypto.timingSafeEqual(leftHash, rightHash);
+};
+const signJwt = user => {
+  const issuedAt = Math.floor(Date.now() / 1000);
+  const header = encode({ alg: "HS256", typ: "JWT" });
+  const payload = encode({
+    sub: "local-merchant",
+    email: user.email,
+    role: "merchant",
+    iss: JWT_ISSUER,
+    aud: JWT_AUDIENCE,
+    iat: issuedAt,
+    exp: issuedAt + JWT_EXPIRES_SECONDS,
+    jti: crypto.randomUUID()
+  });
+  const signature = crypto.createHmac("sha256", JWT_SECRET).update(`${header}.${payload}`).digest("base64url");
+  return { token: `${header}.${payload}.${signature}`, expiresAt: (issuedAt + JWT_EXPIRES_SECONDS) * 1000 };
+};
+const verifyJwt = token => {
+  const parts = String(token || "").split(".");
+  if (parts.length !== 3) throw new Error("Invalid token");
+  const [encodedHeader, encodedPayload, signature] = parts;
+  const expected = crypto.createHmac("sha256", JWT_SECRET).update(`${encodedHeader}.${encodedPayload}`).digest("base64url");
+  if (!constantTimeEqual(signature, expected)) throw new Error("Invalid token");
+  let header;
+  let payload;
+  try {
+    header = JSON.parse(Buffer.from(encodedHeader, "base64url").toString("utf8"));
+    payload = JSON.parse(Buffer.from(encodedPayload, "base64url").toString("utf8"));
+  } catch {
+    throw new Error("Invalid token");
+  }
+  const now = Math.floor(Date.now() / 1000);
+  if (header.alg !== "HS256" || header.typ !== "JWT") throw new Error("Invalid token");
+  if (payload.iss !== JWT_ISSUER || payload.aud !== JWT_AUDIENCE || payload.exp <= now) throw new Error("Token expired or invalid");
+  return payload;
+};
+const authenticate = req => {
+  const match = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
+  if (!match) throw new Error("Authentication required");
+  return verifyJwt(match[1]);
+};
+
 const server = http.createServer(async (req, res) => {
   try {
-    if (req.method === "GET" && req.url === "/api/health") return send(res, 200, { status: "ok", service: "MarketVoice API" });
-    if (req.method === "GET" && req.url === "/api/catalog") return send(res, 200, { catalog: nlp.DEFAULT_CATALOG });
-    if (req.method === "POST" && req.url === "/api/parse") {
+    const pathname = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+    if (req.method === "GET" && pathname === "/api/health") return send(res, 200, { status: "ok", service: "MarketVoice API" });
+    if (req.method === "POST" && pathname === "/api/auth/login") {
+      const body = await readJson(req);
+      const email = String(body.email || "").trim().toLowerCase();
+      const password = String(body.password || "");
+      if (!constantTimeEqual(email, AUTH_EMAIL.toLowerCase()) || !constantTimeEqual(password, AUTH_PASSWORD)) {
+        return send(res, 401, { error: "Invalid email or password" });
+      }
+      const signed = signJwt({ email: AUTH_EMAIL });
+      return send(res, 200, { ...signed, user: { id: "local-merchant", email: AUTH_EMAIL, role: "merchant" } });
+    }
+
+    if (pathname.startsWith("/api/")) {
+      try {
+        req.auth = authenticate(req);
+      } catch (error) {
+        return send(res, 401, { error: error.message });
+      }
+    }
+
+    if (req.method === "GET" && pathname === "/api/auth/me") return send(res, 200, {
+      user: { id: req.auth.sub, email: req.auth.email, role: req.auth.role },
+      expiresAt: req.auth.exp * 1000
+    });
+    if (req.method === "GET" && pathname === "/api/config/status") return send(res, 200, {
+      mode: "local-demo",
+      integrationsActive: false,
+      configured: {
+        auth: true,
+        gnani: Boolean(process.env.GNANI_API_KEY),
+        gemini: Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY),
+        neon: Boolean(process.env.DATABASE_URL)
+      }
+    });
+    if (req.method === "GET" && pathname === "/api/catalog") return send(res, 200, { catalog: nlp.DEFAULT_CATALOG });
+    if (req.method === "POST" && pathname === "/api/parse") {
       const body = await readJson(req);
       return send(res, 200, nlp.parseVoiceInput(body.text, body.catalog));
     }
-    if (req.method === "POST" && req.url === "/api/negotiate") return send(res, 200, commerce.evaluateOffer(await readJson(req)));
-    if (req.method === "POST" && req.url === "/api/upi") return send(res, 200, { uri: commerce.buildUpiUri(await readJson(req)) });
-    if (req.method === "POST" && req.url === "/api/checkout") {
+    if (req.method === "POST" && pathname === "/api/negotiate") return send(res, 200, commerce.evaluateOffer(await readJson(req)));
+    if (req.method === "POST" && pathname === "/api/upi") return send(res, 200, { uri: commerce.buildUpiUri(await readJson(req)) });
+    if (req.method === "POST" && pathname === "/api/checkout") {
       const body = await readJson(req);
       const key = String(req.headers["idempotency-key"] || body.idempotencyKey || "");
       if (!key) return send(res, 400, { error: "Idempotency key required" });
@@ -45,9 +154,9 @@ const server = http.createServer(async (req, res) => {
       return send(res, 201, response);
     }
     if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "Method not allowed" });
-    let pathname = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
-    let file = pathname === "/" ? path.join(ROOT, "index.html") : path.join(ROOT, pathname);
-    if (!file.startsWith(ROOT)) return send(res, 403, { error: "Forbidden" });
+    const requestedFile = pathname === "/" ? "index.html" : pathname.replace(/^[/\\]+/, "");
+    let file = path.resolve(ROOT, requestedFile);
+    if (file !== ROOT && !file.startsWith(`${ROOT}${path.sep}`)) return send(res, 403, { error: "Forbidden" });
     if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(ROOT, "index.html");
     const ext = path.extname(file);
     res.writeHead(200, { "Content-Type": types[ext] || "application/octet-stream", "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self';" });

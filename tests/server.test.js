@@ -3,23 +3,32 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
+process.env.APP_ENV = "test";
+process.env.AUTH_EMAIL = "merchant@test.local";
+process.env.AUTH_PASSWORD = "test-password-123";
+process.env.JWT_SECRET = "test-jwt-secret-that-is-long-enough-for-tests";
 const server = require("../server");
+
+let authToken = "";
 
 test.before(async () => {
   await new Promise((resolve, reject) => {
     server.listen(0, "127.0.0.1", () => resolve());
     server.on("error", reject);
   });
+  const login = await request("/api/auth/login", "POST", { email: process.env.AUTH_EMAIL, password: process.env.AUTH_PASSWORD }, {}, false);
+  authToken = login.data.token;
 });
 
 test.after(async () => {
   await new Promise(resolve => server.close(resolve));
 });
 
-const request = (path, method = "GET", body = null, headers = {}) => {
+const request = (path, method = "GET", body = null, headers = {}, authenticate = true) => {
   return new Promise((resolve, reject) => {
     const port = server.address().port;
     const reqHeaders = { ...headers };
+    if (authenticate && authToken) reqHeaders.Authorization = `Bearer ${authToken}`;
     let postData = "";
     if (body) {
       postData = JSON.stringify(body);
@@ -55,9 +64,45 @@ const request = (path, method = "GET", body = null, headers = {}) => {
 };
 
 test("GET /api/health returns ok", async () => {
-  const res = await request("/api/health");
+  const res = await request("/api/health", "GET", null, {}, false);
   assert.equal(res.status, 200);
   assert.equal(res.data.status, "ok");
+});
+
+test("POST /api/auth/login returns a signed session", async () => {
+  const res = await request("/api/auth/login", "POST", { email: process.env.AUTH_EMAIL, password: process.env.AUTH_PASSWORD }, {}, false);
+  assert.equal(res.status, 200);
+  assert.equal(res.data.user.role, "merchant");
+  assert.equal(res.data.token.split(".").length, 3);
+});
+
+test("POST /api/auth/login rejects bad credentials", async () => {
+  const res = await request("/api/auth/login", "POST", { email: process.env.AUTH_EMAIL, password: "wrong" }, {}, false);
+  assert.equal(res.status, 401);
+  assert.equal(res.data.error, "Invalid email or password");
+});
+
+test("protected APIs reject missing and malformed tokens", async () => {
+  const missing = await request("/api/catalog", "GET", null, {}, false);
+  const malformed = await request("/api/catalog", "GET", null, { Authorization: "Bearer broken.token" }, false);
+  assert.equal(missing.status, 401);
+  assert.equal(malformed.status, 401);
+});
+
+test("GET /api/auth/me restores the current session", async () => {
+  const res = await request("/api/auth/me");
+  assert.equal(res.status, 200);
+  assert.equal(res.data.user.email, process.env.AUTH_EMAIL);
+});
+
+test("GET /api/config/status reports configuration without exposing secrets", async () => {
+  const res = await request("/api/config/status");
+  assert.equal(res.status, 200);
+  assert.equal(res.data.mode, "local-demo");
+  assert.equal(res.data.integrationsActive, false);
+  assert.deepEqual(Object.keys(res.data.configured).sort(), ["auth", "gemini", "gnani", "neon"]);
+  assert.equal(res.data.configured.auth, true);
+  assert.equal(JSON.stringify(res.data).includes("API_KEY"), false);
 });
 
 test("GET /api/catalog returns default catalog items", async () => {

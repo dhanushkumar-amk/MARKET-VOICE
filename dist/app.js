@@ -44,12 +44,16 @@
     settings: loadStorage("mv_settings", DEFAULT_SETTINGS),
     orders: loadStorage("mv_orders", DEFAULT_ORDERS),
     creditBook: loadStorage("mv_credit", DEFAULT_CREDIT_BOOK),
-    cart: [],
-    discount: 0,
+    cart: loadStorage("mv_cart", []),
+    discount: loadStorage("mv_discount", 0),
+    negotiations: loadStorage("mv_negotiations", []),
     evaluatedOffer: null,
     speakerMode: "customer", // "customer" or "merchant"
     isListening: false,
-    activeRoute: "dashboard"
+    activeRoute: "dashboard",
+    checkoutInFlight: false,
+    authenticated: false,
+    authUser: null
   };
 
   function loadStorage(key, fallback) {
@@ -69,26 +73,61 @@
     }
   }
 
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>'"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[char]));
+  }
+
   function persist() {
     saveStorage("mv_inventory", state.inventory);
     saveStorage("mv_settings", state.settings);
     saveStorage("mv_orders", state.orders);
     saveStorage("mv_credit", state.creditBook);
+    saveStorage("mv_cart", state.cart);
+    saveStorage("mv_discount", state.discount);
+    saveStorage("mv_negotiations", state.negotiations);
     updateHeader();
   }
 
   // --- API Helpers ---
-  async function apiPost(endpoint, body, headers = {}) {
+  const AUTH_TOKEN_KEY = "mv_auth_token";
+
+  function getAuthToken() {
+    return sessionStorage.getItem(AUTH_TOKEN_KEY) || "";
+  }
+
+  function clearSession() {
+    sessionStorage.removeItem(AUTH_TOKEN_KEY);
+    state.authenticated = false;
+    state.authUser = null;
+  }
+
+  async function apiRequest(endpoint, options = {}) {
+    const token = getAuthToken();
     const res = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...headers },
-      body: JSON.stringify(body)
+      ...options,
+      headers: {
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(options.headers || {})
+      }
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({ error: "Request failed" }));
+      if (res.status === 401 && endpoint !== "/api/auth/login") {
+        clearSession();
+        renderRoute();
+      }
       throw new Error(err.error || `HTTP ${res.status}`);
     }
     return res.json();
+  }
+
+  function apiGet(endpoint) {
+    return apiRequest(endpoint);
+  }
+
+  function apiPost(endpoint, body, headers = {}) {
+    return apiRequest(endpoint, { method: "POST", headers, body: JSON.stringify(body) });
   }
 
   // --- UI Toast ---
@@ -220,6 +259,7 @@
       const msg = `Added: ${addedNames.join(", ")}`;
       showToast(msg);
       speak(msg);
+      persist();
       renderVoiceCart();
     } else if (parsed.intent === "NEGOTIATE") {
       handleNegotiationOffer(parsed.product, parsed.offerPrice);
@@ -228,6 +268,7 @@
       const msg = `Removed ${parsed.product.name} from cart`;
       showToast(msg);
       speak(msg);
+      persist();
       renderVoiceCart();
     } else if (parsed.intent === "CLEAR_CART") {
       state.cart = [];
@@ -235,12 +276,14 @@
       state.evaluatedOffer = null;
       showToast("Cart cleared");
       speak("Cart cleared");
+      persist();
       renderVoiceCart();
     } else if (parsed.intent === "APPLY_DISCOUNT") {
       state.discount = Math.max(0, parsed.amount);
       const msg = `Applied discount of ₹${state.discount}`;
       showToast(msg);
       speak(msg);
+      persist();
       renderVoiceCart();
     } else if (parsed.intent === "CHECKOUT") {
       initiateCheckout(parsed.method || "UPI");
@@ -273,11 +316,11 @@
       renderVoiceCart();
 
       if (res.accepted) {
-        const msg = `Offer ₹${proposedPrice} for ${product.name} accepted! Margin is safe at ${res.margin}%.`;
+        const msg = `Offer ₹${proposedPrice} for ${product.name} is within policy. Merchant approval is still required.`;
         showToast(msg);
         speak(msg);
       } else {
-        const msg = `Customer offer ₹${proposedPrice} is below minimum floor ₹${res.minimumPrice}. Counter-offer ₹${res.counterOffer}.`;
+        const msg = `Customer offer ₹${proposedPrice} is outside policy. Suggested counter-offer: ₹${res.counterOffer}.`;
         showToast(msg, "warn");
         speak(`Below margin floor. Counter offer is ${res.counterOffer} rupees.`);
       }
@@ -297,6 +340,8 @@
     if (existing) {
       existing.quantity = Math.round((existing.quantity + quantity) * 100) / 100;
       existing.unitPrice = unitPrice;
+      existing.cost = product.cost;
+      existing.marginPercent = product.marginPercent || state.settings.defaultMargin;
       existing.lineTotal = Math.round(existing.quantity * unitPrice * 100) / 100;
     } else {
       state.cart.push({
@@ -305,10 +350,12 @@
         unit: product.unit,
         unitPrice,
         cost: product.cost,
+        marginPercent: product.marginPercent || state.settings.defaultMargin,
         quantity,
         lineTotal: Math.round(quantity * unitPrice * 100) / 100
       });
     }
+    persist();
   }
 
   function updateItemQuantity(productId, delta) {
@@ -320,12 +367,27 @@
     } else {
       existing.lineTotal = Math.round(existing.quantity * existing.unitPrice * 100) / 100;
     }
+    persist();
     renderVoiceCart();
   }
 
   function removeItemFromCart(productId) {
     state.cart = state.cart.filter(c => c.productId !== productId);
+    persist();
     renderVoiceCart();
+  }
+
+  function applyNegotiatedPrice(product, price) {
+    const existing = state.cart.find(item => item.productId === product.id);
+    if (!existing) {
+      addItemToCart(product.id, 1, price);
+      return;
+    }
+    existing.unitPrice = price;
+    existing.cost = product.cost;
+    existing.marginPercent = product.marginPercent || state.settings.defaultMargin;
+    existing.lineTotal = Math.round(existing.quantity * price * 100) / 100;
+    persist();
   }
 
   function getCartTotals() {
@@ -336,10 +398,34 @@
   }
 
   // --- Checkout Flow ---
-  async function initiateCheckout(paymentMode = "UPI") {
+  async function initiateCheckout(paymentMode = "UPI", approved = false) {
     if (!state.cart.length) {
       showToast("Cannot checkout an empty cart", "warn");
       return;
+    }
+
+    if (!approved) {
+      const totals = getCartTotals();
+      const itemSummary = state.cart.map(item => `${item.quantity} ${item.unit} ${item.name}`).join(", ");
+      openModal(`
+        <h2>Merchant confirmation</h2>
+        <p class="notice">Review this sale before inventory is deducted. This approval applies to the current cart only.</p>
+        <div class="confirm-summary"><strong>${itemSummary}</strong><span>₹${totals.total.toFixed(2)} · ${paymentMode}</span></div>
+        <div class="form-actions">
+          <button class="btn secondary" data-close>Go back</button>
+          <button class="btn primary" id="confirmCheckoutBtn">Confirm sale</button>
+        </div>
+      `);
+      document.getElementById("confirmCheckoutBtn")?.addEventListener("click", () => initiateCheckout(paymentMode, true));
+      return;
+    }
+
+    if (state.checkoutInFlight) return;
+    state.checkoutInFlight = true;
+    const confirmButton = document.getElementById("confirmCheckoutBtn");
+    if (confirmButton) {
+      confirmButton.disabled = true;
+      confirmButton.textContent = "Processing…";
     }
 
     const { total } = getCartTotals();
@@ -378,6 +464,7 @@
         discount: checkoutRes.bill.discount,
         total: checkoutRes.bill.total,
         paymentMode,
+        paymentStatus: paymentMode === "UPI" ? "PENDING" : "CONFIRMED",
         upiUri,
         customerName: "Counter Sale"
       };
@@ -389,6 +476,7 @@
       state.cart = [];
       state.discount = 0;
       state.evaluatedOffer = null;
+      persist();
 
       // Show receipt modal
       showReceiptModal(completedOrder);
@@ -397,6 +485,8 @@
       renderVoiceCart();
     } catch (err) {
       showToast(`Checkout failed: ${err.message}`, "warn");
+    } finally {
+      state.checkoutInFlight = false;
     }
   }
 
@@ -457,6 +547,7 @@
             discount: checkoutRes.bill.discount,
             total: checkoutRes.bill.total,
             paymentMode: "Khata",
+            paymentStatus: "DUE",
             customerName: customer.name
           };
 
@@ -481,22 +572,23 @@
     const linesHtml = order.items.map(it => `
       <div class="receipt-line">
         <span>${it.name} × ${it.quantity}</span>
-        <strong>₹${it.lineTotal || (it.unitPrice * it.quantity).toFixed(2)}</strong>
+        <strong>₹${Number(it.lineTotal ?? (it.unitPrice * it.quantity)).toFixed(2)}</strong>
       </div>
     `).join("");
 
     const isUpi = order.paymentMode === "UPI" && order.upiUri;
 
     const qrSection = isUpi ? `
-      <div class="qr" title="Scan to pay ₹${order.total}"></div>
-      <p style="font-size:0.75rem;color:var(--muted);margin:6px 0 12px;">Scan with Google Pay, PhonePe, or Paytm</p>
+      <div class="payment-pending"><span>UPI payment request</span><strong>${order.paymentStatus === "CONFIRMED" ? "Manually confirmed" : "Pending manual confirmation"}</strong></div>
+      <p style="font-size:0.75rem;color:var(--muted);margin:6px 0 12px;">Opening a UPI app does not verify that payment was received.</p>
       <div style="display:flex;gap:8px;justify-content:center;margin-bottom:15px;">
         <button id="copyUpiBtn" class="btn secondary" style="font-size:0.78rem;">Copy UPI Link</button>
         <a href="${order.upiUri}" class="btn orange" style="font-size:0.78rem;">Open in UPI App</a>
       </div>
+      ${order.paymentStatus !== "CONFIRMED" ? `<button id="confirmUpiPaidBtn" class="btn primary">Merchant: mark payment received</button>` : `<span class="badge">Payment manually confirmed</span>`}
     ` : `
       <div style="margin:20px 0;padding:12px;background:var(--mint);border-radius:10px;color:var(--green);font-weight:700;">
-        Paid via ${order.paymentMode} · ₹${order.total}
+        Paid via ${order.paymentMode} · ₹${Number(order.total).toFixed(2)}
       </div>
     `;
 
@@ -516,11 +608,11 @@
             </div>
           ` : ""}
         </div>
-        <div class="receipt-total">₹${order.total}</div>
+        <div class="receipt-total">₹${Number(order.total).toFixed(2)}</div>
         ${qrSection}
         <div class="form-actions" style="justify-content:center;">
           <button class="btn secondary" data-close>Close</button>
-          <button class="btn primary" id="printReceiptBtn">🖨 Print / WhatsApp</button>
+          <button class="btn primary" id="printReceiptBtn">Print receipt</button>
         </div>
       </div>
     `;
@@ -534,6 +626,13 @@
       });
     }
 
+    document.getElementById("confirmUpiPaidBtn")?.addEventListener("click", () => {
+      order.paymentStatus = "CONFIRMED";
+      persist();
+      showToast("UPI payment marked as manually confirmed");
+      showReceiptModal(order);
+    });
+
     const printBtn = document.getElementById("printReceiptBtn");
     if (printBtn) {
       printBtn.addEventListener("click", () => {
@@ -546,6 +645,8 @@
   function updateHeader() {
     const titleEl = document.getElementById("headerBusiness");
     if (titleEl) titleEl.textContent = state.settings.businessName;
+    const avatar = document.querySelector(".avatar");
+    if (avatar && state.authUser?.email) avatar.title = state.authUser.email;
   }
 
   function updateNav(route) {
@@ -559,6 +660,12 @@
   const appContainer = document.getElementById("app");
 
   function renderRoute() {
+    if (!state.authenticated) {
+      document.body.classList.add("auth-screen");
+      renderLogin();
+      return;
+    }
+    document.body.classList.remove("auth-screen");
     const hash = window.location.hash.slice(2) || "dashboard";
     const route = hash.split("?")[0] || "dashboard";
     updateNav(route);
@@ -573,9 +680,67 @@
     else renderDashboard();
   }
 
+  function renderLogin() {
+    appContainer.innerHTML = `
+      <div class="login-layout">
+        <section class="login-brand-panel" aria-label="MarketVoice introduction">
+          <a class="login-brand" href="#" aria-label="MarketVoice">
+            <span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4m4-8v12m4-16v20m4-16v12m4-8v4"/></svg></span>
+            <span><strong>MarketVoice</strong><small>Merchant workspace</small></span>
+          </a>
+          <div class="login-message"><span>LOCAL COMMERCE, SIMPLIFIED</span><h1>Your counter,<br>under control.</h1><p>Orders, stock, customer credit, and voice-assisted selling in one focused workspace.</p></div>
+          <div class="login-proof"><span class="online-dot"></span><span><strong>Local-first demo</strong><small>Your merchant data stays in this browser.</small></span></div>
+        </section>
+        <section class="login-form-panel">
+          <form id="loginForm" class="login-card">
+            <div class="login-kicker">SECURE ACCESS</div>
+            <h2>Welcome back</h2>
+            <p>Sign in to your merchant workspace.</p>
+            <div class="field login-field"><label for="loginEmail">Email</label><input id="loginEmail" type="email" autocomplete="username" value="merchant@marketvoice.local" required></div>
+            <div class="field login-field"><label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter your password" required></div>
+            <div id="loginError" class="login-error" role="alert" hidden></div>
+            <button id="loginSubmit" class="btn primary login-submit" type="submit">Sign in <span>→</span></button>
+            <div class="demo-credentials"><strong>Local demo account</strong><span>merchant@marketvoice.local</span><span>Password: marketvoice-demo</span></div>
+          </form>
+        </section>
+      </div>
+    `;
+
+    const form = document.getElementById("loginForm");
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const button = document.getElementById("loginSubmit");
+      const error = document.getElementById("loginError");
+      button.disabled = true;
+      button.textContent = "Signing in…";
+      error.hidden = true;
+      try {
+        const result = await apiPost("/api/auth/login", {
+          email: document.getElementById("loginEmail").value.trim(),
+          password: document.getElementById("loginPassword").value
+        });
+        sessionStorage.setItem(AUTH_TOKEN_KEY, result.token);
+        state.authenticated = true;
+        state.authUser = result.user;
+        window.location.hash = "#/dashboard";
+        updateHeader();
+        renderRoute();
+        showToast("Signed in securely");
+      } catch (loginError) {
+        error.textContent = loginError.message;
+        error.hidden = false;
+        button.disabled = false;
+        button.innerHTML = "Sign in <span>→</span>";
+      }
+    });
+  }
+
   // 1. DASHBOARD
   function renderDashboard() {
-    const todaySales = state.orders.reduce((sum, o) => sum + o.total, 0);
+    const todayKey = new Date().toLocaleDateString("en-CA");
+    const todaySales = state.orders
+      .filter(order => new Date(order.date).toLocaleDateString("en-CA") === todayKey)
+      .reduce((sum, order) => sum + order.total, 0);
     const lowStockCount = state.inventory.filter(p => p.stock < 15).length;
     const totalCredit = state.creditBook.reduce((sum, c) => sum + c.balance, 0);
 
@@ -593,23 +758,23 @@
     appContainer.innerHTML = `
       <div class="page-head">
         <div>
-          <div class="eyebrow">STORE INTELLIGENCE & VOICE SALE</div>
+          <div class="eyebrow">Workspace</div>
           <h1>${state.settings.businessName}</h1>
           <p>Voice commerce active in ${state.settings.primaryLanguage === "ta-IN" ? "Tamil" : "Multilingual"} · ${state.orders.length} orders recorded</p>
         </div>
-        <a href="#/voice" class="btn orange"><span>◉</span> Start Voice Sale</a>
+        <a href="#/voice" class="btn primary"><span>●</span> New voice sale</a>
       </div>
 
       <div class="grid metrics" style="margin-bottom:20px;">
         <div class="card metric">
           <small>Today's Sales</small>
           <strong>₹${todaySales.toLocaleString("en-IN")}</strong>
-          <span class="delta">↑ +18% vs avg</span>
+          <span class="delta">From recorded orders today</span>
         </div>
         <div class="card metric">
           <small>Voice Orders</small>
           <strong>${state.orders.length}</strong>
-          <span class="delta">100% processed</span>
+          <span class="delta">Local demo records</span>
         </div>
         <div class="card metric">
           <small>Low Stock Items</small>
@@ -624,11 +789,12 @@
       </div>
 
       <div class="hero-card" style="margin-bottom:20px;">
-        <h2 style="margin:0 0 8px;">Voice-First Commerce for Indian Kiranas</h2>
-        <p>MarketVoice AI listens to customer queries and merchant voice inputs in Tamil, Hindi, or English, calculates safe bargain margins without losing profit, and generates instant UPI QR payments.</p>
+        <div class="eyebrow">Quick start</div>
+        <h2 style="margin:0 0 8px;">Start a counter sale</h2>
+        <p>Capture an order in Tamil, Hindi, or English. MarketVoice keeps pricing inside your configured policy and asks before stock changes.</p>
         <div class="hero-actions">
-          <a href="#/voice" class="btn primary">Start Voice Sale Now</a>
-          <a href="#/inventory" class="btn secondary">View Inventory Stock</a>
+          <a href="#/voice" class="btn primary">Open sale counter</a>
+          <a href="#/inventory" class="btn secondary">Review inventory</a>
         </div>
       </div>
 
@@ -667,9 +833,9 @@
     appContainer.innerHTML = `
       <div class="page-head">
         <div>
-          <div class="eyebrow">HANDS-FREE COUNTER</div>
+          <div class="eyebrow">New transaction</div>
           <h1>Voice Sale Counter</h1>
-          <p>Speak customer orders, negotiate margins dynamically, and checkout with UPI.</p>
+          <p>Capture items, review policy-safe prices, then confirm the sale.</p>
         </div>
         <div style="display:flex;gap:10px;">
           <button id="clearCartBtn" class="btn secondary">Clear Cart</button>
@@ -684,7 +850,7 @@
               Lang: <strong>${state.settings.primaryLanguage === "ta-IN" ? "Tamil (தமிழ்)" : state.settings.primaryLanguage === "hi-IN" ? "Hindi (हिन्दी)" : "English (Indian)"}</strong>
             </div>
             <div class="lang-pill">
-              Speech Engine: <strong>Browser Voice API</strong>
+              Input: <strong>Browser speech · demo</strong>
             </div>
           </div>
 
@@ -694,7 +860,7 @@
           </div>
 
           <div class="mic-zone">
-            <button id="micBtn" class="mic ${state.isListening ? "listening" : ""}" title="Click to speak">🎤</button>
+            <button id="micBtn" class="mic ${state.isListening ? "listening" : ""}" title="Click to speak" aria-label="Start voice input"><span aria-hidden="true">●</span></button>
             <div class="mic-label" id="micLabel">${state.isListening ? "Listening... Speak now" : "Tap microphone to speak"}</div>
             <div class="mic-sub">Speak items, quantities, or bargain offers in Tamil, Hindi, or English</div>
             <div class="wave">
@@ -707,16 +873,20 @@
             <span id="transcriptText">"Tap mic and say '2 kg Ponni Rice' or click quick chips below"</span>
           </div>
 
-          <div class="quick-chips">
-            <button data-chip="2 kg Ponni Rice">🌾 2 kg Ponni Rice</button>
-            <button data-chip="1 litre Groundnut Oil">🛢️ 1L Oil</button>
-            <button data-chip="1 packet Tata Salt">🧂 Tata Salt</button>
-            <button data-chip="Customer says rice for 45">💬 Bargain: Rice for ₹45</button>
-            <button data-chip="Toor Dal for 120">💬 Offer: Dal for ₹120</button>
-            <button data-chip="Discount 15 rupees">🏷️ Discount ₹15</button>
-            <button data-chip="Clear cart">🗑️ Clear cart</button>
-            <button data-chip="Checkout UPI">📱 Complete UPI</button>
-          </div>
+           <div class="quick-chips">
+            <button data-chip="2 kg Ponni Rice">2 kg Ponni Rice</button>
+            <button data-chip="1 litre Groundnut Oil">1 L oil</button>
+            <button data-chip="1 packet Tata Salt">Tata Salt</button>
+            <button data-chip="Customer says rice for 45">Rice offer · ₹45</button>
+            <button data-chip="Toor Dal for 120">Dal offer · ₹120</button>
+            <button data-chip="Discount 15 rupees">Discount · ₹15</button>
+            <button data-chip="Clear cart">Clear cart</button>
+            <button data-chip="Checkout UPI">Complete with UPI</button>
+           </div>
+           <form id="typedCommandForm" class="typed-command">
+             <label for="typedCommand">Type instead</label>
+             <div><input id="typedCommand" autocomplete="off" placeholder="e.g. 2 kg rice and 1 packet salt"><button class="btn orange" type="submit">Run</button></div>
+           </form>
         </div>
 
         <!-- Cart Panel -->
@@ -729,10 +899,10 @@
           <div id="negotiationArea"></div>
           <div id="cartTotals" class="cart-totals"></div>
           <div style="margin-top:15px;display:flex;flex-direction:column;gap:8px;">
-            <button id="payUpiBtn" class="btn orange" style="width:100%;font-size:1.05rem;">📱 Pay via UPI / QR</button>
+            <button id="payUpiBtn" class="btn primary" style="width:100%;font-size:1.05rem;">Create UPI request</button>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <button id="payCashBtn" class="btn secondary">💵 Cash</button>
-              <button id="payKhataBtn" class="btn secondary">📖 Add to Khata</button>
+              <button id="payCashBtn" class="btn secondary">Cash</button>
+              <button id="payKhataBtn" class="btn secondary">Add to credit</button>
             </div>
           </div>
         </div>
@@ -748,6 +918,7 @@
       state.cart = [];
       state.discount = 0;
       state.evaluatedOffer = null;
+      persist();
       renderVoiceCart();
     });
 
@@ -772,6 +943,15 @@
         const text = btn.dataset.chip;
         handleVoiceTranscript(text);
       });
+    });
+
+    document.getElementById("typedCommandForm")?.addEventListener("submit", event => {
+      event.preventDefault();
+      const input = document.getElementById("typedCommand");
+      const text = input.value.trim();
+      if (!text) return;
+      handleVoiceTranscript(text);
+      input.value = "";
     });
 
     // Checkout buttons
@@ -799,7 +979,7 @@
     if (!state.cart.length) {
       listEl.innerHTML = `
         <div class="empty">
-          <span class="big">🛒</span>
+          <span class="big">—</span>
           <strong>Bill is empty</strong>
           <small>Speak items into the mic or click the quick action chips.</small>
         </div>
@@ -853,11 +1033,11 @@
               ${off.accepted ? "✅ Safe Margin Approved" : "⚠️ Low Margin Negotiation Alert"}
             </strong>
             <p style="margin:2px 0 6px;">
-              Customer offered <strong>₹${off.offer}</strong> for <strong>${off.product.name}</strong> (Floor: ₹${off.minimumPrice}).
-              Profit: <strong>₹${off.profit}</strong> (${off.margin}% margin).
+              Customer offered <strong>₹${off.offer}</strong> for <strong>${off.product.name}</strong>.
+              ${off.accepted ? "This price is within the merchant's configured policy." : `This price is outside policy. Suggested counter: <strong>₹${off.counterOffer}</strong>.`}
             </p>
             <div style="display:flex;gap:6px;">
-              <button id="acceptOfferBtn" class="btn primary" style="padding:5px 9px;font-size:0.72rem;">Accept ₹${off.offer}</button>
+              ${off.accepted ? `<button id="acceptOfferBtn" class="btn primary" style="padding:5px 9px;font-size:0.72rem;">Merchant approve ₹${off.offer}</button>` : ""}
               <button id="counterOfferBtn" class="btn secondary" style="padding:5px 9px;font-size:0.72rem;">Counter ₹${off.counterOffer}</button>
               <button id="dismissOfferBtn" class="btn danger" style="padding:5px 9px;font-size:0.72rem;">Dismiss</button>
             </div>
@@ -865,17 +1045,21 @@
         `;
 
         document.getElementById("acceptOfferBtn")?.addEventListener("click", () => {
-          addItemToCart(off.product.id, 1, off.offer);
+          applyNegotiatedPrice(off.product, off.offer);
+          state.negotiations.push({ decision: "ACCEPTED", offer: off.offer, productId: off.product.id, at: new Date().toISOString() });
           state.evaluatedOffer = null;
           showToast(`Applied agreed price ₹${off.offer} for ${off.product.name}`);
+          persist();
           renderVoiceCart();
         });
 
         document.getElementById("counterOfferBtn")?.addEventListener("click", () => {
-          addItemToCart(off.product.id, 1, off.counterOffer);
+          applyNegotiatedPrice(off.product, off.counterOffer);
+          state.negotiations.push({ decision: "COUNTERED", offer: off.offer, counterOffer: off.counterOffer, productId: off.product.id, at: new Date().toISOString() });
           state.evaluatedOffer = null;
           showToast(`Applied counter-offer ₹${off.counterOffer} for ${off.product.name}`);
           speak(`Counter offer of ${off.counterOffer} rupees added to bill`);
+          persist();
           renderVoiceCart();
         });
 
@@ -1348,14 +1532,44 @@
   // 6. ANALYTICS
   function renderAnalytics() {
     const totalRev = state.orders.reduce((sum, o) => sum + o.total, 0);
-    const avgMargin = 21.4;
+    const grossProfit = state.orders.reduce((orderSum, order) => {
+      const itemProfit = order.items.reduce((sum, item) => {
+        const product = state.inventory.find(p => p.id === item.productId || p.name === item.name);
+        const cost = Number(item.cost ?? product?.cost ?? item.unitPrice);
+        return sum + (Number(item.unitPrice) - cost) * Number(item.quantity);
+      }, 0);
+      return orderSum + itemProfit - Number(order.discount || 0);
+    }, 0);
+    const avgMargin = totalRev > 0 ? Math.max(0, grossProfit / totalRev * 100) : 0;
+    const negotiationRate = state.negotiations.length
+      ? state.negotiations.filter(n => n.decision === "ACCEPTED" || n.decision === "COUNTERED").length / state.negotiations.length * 100
+      : 0;
+    const upiShare = totalRev > 0
+      ? state.orders.filter(order => order.paymentMode === "UPI").reduce((sum, order) => sum + order.total, 0) / totalRev * 100
+      : 0;
+    const categoryRevenue = new Map();
+    for (const order of state.orders) {
+      for (const item of order.items) {
+        const product = state.inventory.find(p => p.id === item.productId || p.name === item.name);
+        const category = product?.category || "Other";
+        const value = Number(item.unitPrice || 0) * Number(item.quantity || 0);
+        categoryRevenue.set(category, (categoryRevenue.get(category) || 0) + value);
+      }
+    }
+    const categoryTotal = [...categoryRevenue.values()].reduce((sum, value) => sum + value, 0);
+    const categoryRows = [...categoryRevenue.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([category, value]) => {
+      const share = categoryTotal > 0 ? value / categoryTotal * 100 : 0;
+      return `<div class="category-row"><div><strong>${escapeHtml(category)}</strong><span>₹${value.toLocaleString("en-IN")}</span></div><div class="progress-track"><i style="width:${share.toFixed(1)}%"></i></div><small>${share.toFixed(0)}%</small></div>`;
+    }).join("") || `<div class="empty">Complete an order to see category revenue.</div>`;
+    const lowStockCount = state.inventory.filter(product => product.stock < 15).length;
+    const pendingPayments = state.orders.filter(order => order.paymentStatus === "PENDING").length;
 
     appContainer.innerHTML = `
       <div class="page-head">
         <div>
-          <div class="eyebrow">AI PROFIT & MARGIN METRICS</div>
-          <h1>Business Analytics</h1>
-          <p>Voice-assisted bargaining win rates and inventory profitability analysis.</p>
+          <div class="eyebrow">Reports</div>
+          <h1>Business overview</h1>
+          <p>Calculated from the orders and inventory currently stored in this browser.</p>
         </div>
       </div>
 
@@ -1367,73 +1581,40 @@
         </div>
         <div class="card metric">
           <small>Avg Gross Margin</small>
-          <strong>${avgMargin}%</strong>
-          <span class="delta">Safeguarded by floor formula</span>
+          <strong>${avgMargin.toFixed(1)}%</strong>
+          <span class="delta">Gross profit, excluding overhead</span>
         </div>
         <div class="card metric">
           <small>Bargain Win Rate</small>
-          <strong>88.4%</strong>
-          <span class="delta">Accepted counter-offers</span>
+          <strong>${negotiationRate.toFixed(1)}%</strong>
+          <span class="delta">${state.negotiations.length} recorded negotiations</span>
         </div>
         <div class="card metric">
           <small>UPI vs Cash</small>
-          <strong>67% UPI</strong>
-          <span class="delta">33% Cash & Khata</span>
+          <strong>${upiShare.toFixed(0)}% UPI</strong>
+          <span class="delta">By recorded revenue</span>
         </div>
       </div>
 
       <div class="grid two">
         <div class="card">
           <div class="section-title">
-            <h2>Category Revenue Contribution</h2>
+            <h2>Revenue by category</h2>
           </div>
-          <div style="display:flex;flex-direction:column;gap:12px;margin-top:10px;">
-            <div>
-              <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:0.85rem;">
-                <strong>Grains & Rice</strong><span>45%</span>
-              </div>
-              <div style="height:8px;background:var(--paper);border-radius:4px;overflow:hidden;">
-                <div style="width:45%;height:100%;background:var(--green2);"></div>
-              </div>
-            </div>
-            <div>
-              <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:0.85rem;">
-                <strong>Edible Oils</strong><span>28%</span>
-              </div>
-              <div style="height:8px;background:var(--paper);border-radius:4px;overflow:hidden;">
-                <div style="width:28%;height:100%;background:var(--orange);"></div>
-              </div>
-            </div>
-            <div>
-              <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:0.85rem;">
-                <strong>Pulses & Dal</strong><span>18%</span>
-              </div>
-              <div style="height:8px;background:var(--paper);border-radius:4px;overflow:hidden;">
-                <div style="width:18%;height:100%;background:var(--green);"></div>
-              </div>
-            </div>
-            <div>
-              <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:0.85rem;">
-                <strong>Spices & Essentials</strong><span>9%</span>
-              </div>
-              <div style="height:8px;background:var(--paper);border-radius:4px;overflow:hidden;">
-                <div style="width:9%;height:100%;background:var(--muted);"></div>
-              </div>
-            </div>
-          </div>
+          <div class="category-list">${categoryRows}</div>
         </div>
 
         <div class="card">
           <div class="section-title">
-            <h2>AI Margin Recommendations</h2>
+            <h2>Operational checks</h2>
           </div>
           <div class="insight">
-            <strong>Optimal Floor Margin: Ponni Rice</strong>
-            Customer bargaining requests spike on 25kg and 5kg bags. Recommend maintaining floor margin at 16% (Floor: ₹45.20) to maximize volume without losing gross profit.
+            <strong>${lowStockCount} low-stock items</strong>
+            Review inventory before the next counter session. Stock is never reserved until checkout.
           </div>
           <div class="insight" style="border-left-color:var(--green2);background:var(--mint);">
-            <strong>Voice Ordering Speed</strong>
-            Voice sales are processed 2.8x faster than traditional manual point-of-sale key entry during evening peak rush hours.
+            <strong>${pendingPayments} pending UPI payments</strong>
+            Payment requests are not treated as collected revenue until the merchant confirms receipt.
           </div>
         </div>
       </div>
@@ -1445,10 +1626,21 @@
     appContainer.innerHTML = `
       <div class="page-head">
         <div>
-          <div class="eyebrow">CONFIGURATION</div>
-          <h1>Store Settings & Voice Preferences</h1>
-          <p>Merchant profile, UPI VPA configuration, default margin policy, and language selection.</p>
+          <div class="eyebrow">Settings</div>
+          <h1>Store and integrations</h1>
+          <p>Manage the merchant profile, pricing policy, language, and provider readiness.</p>
         </div>
+      </div>
+
+      <div class="card integration-panel">
+        <div class="integration-head"><div><h2>Integration readiness</h2><p>Keys are detected server-side and never returned to the browser.</p></div><span class="badge pending">Local demo</span></div>
+        <div class="integration-grid">
+          <div class="integration-row"><span class="provider-mark">G</span><div><strong>Gnani Speech</strong><small>STT and TTS</small></div><span id="statusGnani" class="status-label">Checking…</span></div>
+          <div class="integration-row"><span class="provider-mark">✦</span><div><strong>Gemini</strong><small>Language reasoning</small></div><span id="statusGemini" class="status-label">Checking…</span></div>
+          <div class="integration-row"><span class="provider-mark">N</span><div><strong>Neon</strong><small>PostgreSQL</small></div><span id="statusNeon" class="status-label">Checking…</span></div>
+          <div class="integration-row"><span class="provider-mark">J</span><div><strong>JWT login</strong><small>Local merchant access</small></div><span id="statusAuth" class="status-label">Checking…</span></div>
+        </div>
+        <p class="integration-note">A detected key means configured—not active. Complete the server adapters described in <code>docs/API_SETUP.md</code> before production use.</p>
       </div>
 
       <div class="settings-grid">
@@ -1472,7 +1664,7 @@
               <div class="field full">
                 <label>Merchant UPI ID (VPA)</label>
                 <input type="text" id="setUpiId" value="${state.settings.upiId}" required placeholder="merchant@upi">
-                <small style="color:var(--muted);font-size:0.75rem;">Used to encode instant QR codes and UPI links</small>
+                <small style="color:var(--muted);font-size:0.75rem;">Used to create a UPI payment request link; this does not verify payment</small>
               </div>
               <div class="field">
                 <label>Default Gross Margin Floor (%)</label>
@@ -1502,6 +1694,17 @@
       </div>
     `;
 
+    apiGet("/api/config/status")
+      .then(result => {
+        for (const [provider, configured] of Object.entries(result.configured || {})) {
+          const target = document.getElementById(`status${provider[0].toUpperCase()}${provider.slice(1)}`);
+          if (!target) continue;
+          target.textContent = configured ? "Key detected" : "Not configured";
+          target.classList.toggle("configured", configured);
+        }
+      })
+      .catch(() => document.querySelectorAll(".status-label").forEach(label => label.textContent = "Unavailable"));
+
     const form = document.getElementById("settingsForm");
     if (form) {
       form.addEventListener("submit", e => {
@@ -1529,6 +1732,7 @@
           state.creditBook = [...DEFAULT_CREDIT_BOOK];
           state.cart = [];
           state.discount = 0;
+          state.negotiations = [];
           persist();
           renderSettings();
           showToast("Factory demo data restored!");
@@ -1559,7 +1763,7 @@
         If an offer falls below your floor, the assistant calculates a fair counter-offer in real time so you never sell at a loss!</p>
 
         <h3 style="margin-top:14px;color:var(--green);">3. Instant UPI Checkout</h3>
-        <p>When an order is confirmed, MarketVoice generates an authenticated UPI payment QR code with exact amount and merchant details.</p>
+        <p>When an order is confirmed, MarketVoice creates a UPI payment request with the exact amount. Payment remains pending until the merchant confirms receipt.</p>
 
         <h3 style="margin-top:14px;color:var(--green);">4. Merchant Khata (Credit)</h3>
         <p>Supports Indian Kirana udhaar with one-click WhatsApp payment reminders.</p>
@@ -1572,7 +1776,7 @@
   }
 
   // --- Initialize App ---
-  function init() {
+  async function init() {
     // Mobile navigation toggle
     const menuBtn = document.getElementById("menuBtn");
     const sidebar = document.querySelector(".sidebar");
@@ -1588,8 +1792,29 @@
       helpBtn.addEventListener("click", showHelpModal);
     }
 
+    const logoutBtn = document.getElementById("logoutBtn");
+    if (logoutBtn) {
+      logoutBtn.addEventListener("click", () => {
+        clearSession();
+        renderRoute();
+        showToast("Signed out");
+      });
+    }
+
     // Router hash change listener
     window.addEventListener("hashchange", renderRoute);
+
+    // Restore a valid server session before showing the workspace.
+    const existingToken = getAuthToken();
+    if (existingToken) {
+      try {
+        const session = await apiGet("/api/auth/me");
+        state.authenticated = true;
+        state.authUser = session.user;
+      } catch {
+        clearSession();
+      }
+    }
 
     // Initial load
     updateHeader();
