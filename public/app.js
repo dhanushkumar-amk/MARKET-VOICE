@@ -978,6 +978,12 @@
             <div id="loginError" class="login-error" role="alert" hidden></div>
             <button id="loginSubmit" class="btn primary login-submit" type="submit">Sign in <span>→</span></button>
             <button id="fillDemoLogin" class="text-btn demo-login" type="button">Fill demo credentials</button>
+            <div class="demo-credentials-box" role="note" style="margin-top:14px;padding:12px 14px;border-radius:10px;background:#f4f6f2;border:1px solid #d7e0d3;font-size:13px;line-height:1.5;color:#1f2937;">
+              <strong style="display:block;margin-bottom:6px;color:#14532d;">Demo &amp; Judge Login</strong>
+              <div>Email: <code id="demoEmailCopy">merchant@marketvoice.local</code> <button type="button" class="text-btn" data-copy="merchant@marketvoice.local" style="font-size:12px;margin-left:6px;">Copy</button></div>
+              <div>Local / Docker password: <code>marketvoice-demo</code> <button type="button" class="text-btn" data-copy="marketvoice-demo" style="font-size:12px;margin-left:6px;">Copy</button></div>
+              <div>Live link password: <code>MarketVoice@2026</code> <button type="button" class="text-btn" data-copy="MarketVoice@2026" style="font-size:12px;margin-left:6px;">Copy</button></div>
+            </div>
           </form>
         </section>
       </div>
@@ -987,6 +993,14 @@
       document.getElementById("loginEmail").value = "merchant@marketvoice.local";
       document.getElementById("loginPassword").value = "marketvoice-demo";
       document.getElementById("loginSubmit").focus();
+    });
+    appContainer.querySelectorAll("[data-copy]").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const val = btn.dataset.copy;
+        try { await navigator.clipboard.writeText(val); } catch {}
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = "Copy"; }, 1500);
+      });
     });
     const form = document.getElementById("loginForm");
     updateConnectivity();
