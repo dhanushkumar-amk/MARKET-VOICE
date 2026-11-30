@@ -306,6 +306,18 @@
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Speech transcription failed");
+      if (state.activeRoute === "voice") {
+        const targetLanguage = listeningLanguage();
+        const translated = await apiPost("/api/translate", {
+          text: result.transcript, sourceLanguage: speakingLanguage(), targetLanguage
+        });
+        const output = document.getElementById("sellerTranslation");
+        if (output) {
+          output.textContent = translated.translation;
+          await speak(translated.translation, targetLanguage);
+        }
+        return;
+      }
       await handleVoiceTranscript(result.transcript, { speechProvider: "Gnani", detectedLanguage: result.detectedLanguageCode });
     } catch (error) {
       showToast(error.message, "warn");
@@ -870,10 +882,11 @@
     document.body.classList.remove("auth-screen");
     const hash = window.location.hash.slice(2) || "voice";
     const requested = hash.split("?")[0];
-    const route = ["inventory", "orders", "credit", "settings"].includes(requested) ? requested : "voice";
+    const route = ["sale", "inventory", "orders", "credit", "settings"].includes(requested) ? requested : "voice";
     updateNav(route);
 
-    if (route === "voice") renderVoiceSale();
+    if (route === "voice") renderCounter();
+    else if (route === "sale") renderVoiceSale();
     else if (route === "inventory") renderInventory();
     else if (route === "orders") renderOrders();
     else if (route === "credit") renderCreditBook();
@@ -936,6 +949,35 @@
         button.innerHTML = "Sign in <span>→</span>";
       }
     });
+  }
+
+  function renderCounter() {
+    const options = selected => LANGUAGES.map(([code, english, native]) =>
+      `<option value="${code}" ${code === selected ? "selected" : ""}>${english === native ? english : english + " · " + native}</option>`
+    ).join("");
+    appContainer.innerHTML = `
+      <section class="simple-counter" aria-label="Sales counter">
+        <div class="counter-languages">
+          <label>Seller language<select id="merchantLanguage">${options(state.settings.merchantLanguage)}</select></label>
+          <label>Customer language<select id="customerLanguage">${options(state.settings.customerLanguage)}</select></label>
+        </div>
+        <button id="merchantMicBtn" class="seller-mic speaker-card" aria-label="Record seller" type="button">
+          <svg aria-hidden="true"><use href="#i-counter"/></svg>
+        </button>
+        <p id="micLabel" role="status" aria-live="polite"></p>
+        <output id="sellerTranslation"></output>
+      </section>`;
+    for (const key of ["merchantLanguage", "customerLanguage"]) {
+      document.getElementById(key).onchange = event => {
+        state.settings[key] = event.target.value;
+        if (key === "merchantLanguage") state.settings.primaryLanguage = event.target.value;
+        persist();
+      };
+    }
+    document.getElementById("merchantMicBtn").onclick = () => {
+      if (state.speechStatus === "idle") state.speakerMode = "merchant";
+      toggleSpeech();
+    };
   }
 
   // 2. VOICE SALE
@@ -1437,6 +1479,7 @@
           <h1>Orders</h1>
           <p>Find past sales and print receipts.</p>
         </div>
+        <a class="btn primary" href="#/sale">New sale</a>
       </div>
 
       <div class="card">
