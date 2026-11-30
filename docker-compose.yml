@@ -2,9 +2,10 @@ services:
   marketvoice:
     build: .
     ports:
-      - "3000:3000"
+      - "${MARKETVOICE_PORT:-3000}:3000"
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       HOST: 0.0.0.0
       PORT: 3000
