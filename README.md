@@ -6,14 +6,14 @@ Gemini supervises the conversation and routes sales, negotiation, inventory, tra
 
 ## Run locally
 
-Requirements: Node.js 22 or newer (the prototype uses Node's built-in SQLite module).
+Requirements: Node.js 22 or newer for built-in SQLite. The server and browser UI use no npm package dependencies.
 
 ```powershell
 npm test
 npm start
 ```
 
-Open [http://127.0.0.1:3000](http://127.0.0.1:3000), then open **Counter**. A useful demo sequence is:
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000). The counter accepts recorded speech, typed requests, or products added directly from the catalog.
 
 Sign in with the default local account:
 
@@ -26,16 +26,16 @@ Change these credentials and `JWT_SECRET` in `.env` before sharing or deploying 
 
 1. Choose the merchant language and customer language independently.
 2. Use the customer demo phrase `मुझे दो किलो पोन्नी चावल चाहिए`.
-3. Verify the Tamil translation and the detected `2 kg Ponni Rice` item.
+3. Review the detected `2 kg Ponni Rice` item. Tamil translation is available when Gemini is configured.
 4. Click **Confirm & add**; items never enter the bill before this confirmation.
 5. Try `ஒரு லிட்டர் தேங்காய் எண்ணெய்` to verify the exact Coconut Oil match.
 6. Try an offer such as `Can you give Ponni Rice for 45 rupees?` to test the margin policy.
 7. Complete the physical sale with Cash, UPI request, or Credit sale.
-8. Open Inventory and Orders to verify the stock movement and receipt.
+8. Open Inventory and Orders to verify the stock movement and receipt. Use Credit book to manage accounts and record repayments.
 
 ### Install as an app or run with Docker
 
-MarketVoice is an installable PWA. In Chrome or Edge, use the browser's install control (or the **Install app** button when it appears) to add the Counter to a phone/tablet home screen. The app shell is cached for a fast kiosk-like launch; speech and business APIs still require the server connection.
+MarketVoice is an installable PWA. In Chrome or Edge, use the browser's install control (or the **Install app** button when it appears) to add the Counter to a phone/tablet home screen. The app shell can load offline. Sign-in, sales, inventory, and provider calls require a server connection.
 
 For the hackathon container submission:
 
@@ -70,7 +70,10 @@ Neon remains a future production persistence option, and a managed identity prov
 ```powershell
 npm start   # serve the application on PORT (default 3000)
 npm test    # run commerce, NLP, and HTTP tests
+npm run check # check JavaScript syntax
 ```
+
+The browser UI lives in `public/`, server modules in `lib/`, and automated tests in `tests/`. The browser assets are served directly.
 
 Environment variables are documented in `.env.example`.
 

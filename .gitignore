@@ -7,3 +7,8 @@ data/*.sqlite-wal
 !.gitkeep
 *.log
 .DS_Store
+
+# Local browser profiles and test artifacts
+.edge-*/
+playwright-report/
+test-results/

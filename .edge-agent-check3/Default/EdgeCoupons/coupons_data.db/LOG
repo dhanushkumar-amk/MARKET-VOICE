@@ -1,5 +1,0 @@
-2026/11/30-16:28:40.071 6014 Creating DB C:\Users\Star\developer\WisperFlow Hackthon\.edge-agent-check3\Default\EdgeCoupons/coupons_data.db since it was missing.
-2026/11/30-16:28:40.256 6014 Reusing MANIFEST C:\Users\Star\developer\WisperFlow Hackthon\.edge-agent-check3\Default\EdgeCoupons/coupons_data.db/MANIFEST-000001
-2026/11/30-16:28:41.365 5a20 Level-0 table #5: started
-2026/11/30-16:28:41.368 5a20 Level-0 table #5: 683273 bytes OK
-2026/11/30-16:28:41.370 5a20 Delete type=0 #3

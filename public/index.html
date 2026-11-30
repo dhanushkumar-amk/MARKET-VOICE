@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f5f4ef">
+  <meta name="description" content="MarketVoice is a multilingual point of sale for Indian merchants.">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <title>MarketVoice AI</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body class="auth-screen">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-logo" viewBox="0 0 24 24"><path d="M3 12h2m3-5v10m4-14v18m4-14v10m3-5h2"/></symbol>
+    <symbol id="i-counter" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="12" rx="4"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-3 0h6"/></symbol>
+    <symbol id="i-stock" viewBox="0 0 24 24"><path d="m12 3 9 5v8l-9 5-9-5V8l9-5Zm0 10 9-5m-9 5L3 8m9 5v8m-5-16 9 5"/></symbol>
+    <symbol id="i-orders" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2V3Zm4 5h6m-6 4h6m-6 4h3"/></symbol>
+    <symbol id="i-credit" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 4v16m4-10h4m-4 4h4"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="currentColor"/><circle cx="15" cy="17" r="2" fill="currentColor"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4.2 1.9C12.5 12 12 12.2 12 13.5m0 3h.01"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h15m-4-4 4 4-4 4m5 4H5m4-4-4 4 4 4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></symbol>
+  </svg>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Primary navigation">
+      <a class="brand" href="#/voice" aria-label="MarketVoice counter">
+        <span class="brand-mark"><svg aria-hidden="true"><use href="#i-logo"/></svg></span>
+        <strong>MarketVoice</strong>
+      </a>
+      <nav id="nav" aria-label="Workspace">
+        <a href="#/voice" data-route="voice"><svg aria-hidden="true"><use href="#i-counter"/></svg>Counter</a>
+        <a href="#/inventory" data-route="inventory"><svg aria-hidden="true"><use href="#i-stock"/></svg>Inventory</a>
+        <a href="#/orders" data-route="orders"><svg aria-hidden="true"><use href="#i-orders"/></svg>Orders</a>
+        <a href="#/credit" data-route="credit"><svg aria-hidden="true"><use href="#i-credit"/></svg>Credit book</a>
+        <a href="#/settings" data-route="settings"><svg aria-hidden="true"><use href="#i-settings"/></svg>Settings</a>
+      </nav>
+      <div class="sidebar-foot">
+        <button class="sidebar-help" id="helpBtn" type="button"><svg aria-hidden="true"><use href="#i-help"/></svg>Help &amp; shortcuts</button>
+      </div>
+    </aside>
+    <main>
+      <header class="topbar">
+        <div class="mobile-brand" aria-label="MarketVoice"><span class="brand-mark"><svg aria-hidden="true"><use href="#i-logo"/></svg></span></div>
+        <div class="merchant-mini"><strong id="headerBusiness">Sri Murugan Store</strong><small id="headerLocation">Chennai · Tamil Nadu</small></div>
+        <div class="top-actions">
+          <span class="sync-pill" role="status"><span class="online-dot"></span>Connecting</span>
+          <button class="btn secondary" id="installBtn" type="button" hidden>Install app</button>
+          <button class="text-btn" id="logoutBtn" type="button">Sign out</button>
+        </div>
+      </header>
+      <section id="app" tabindex="-1"></section>
+    </main>
+  </div>
+  <nav class="mobile-nav" aria-label="Mobile navigation">
+    <a href="#/voice" data-route="voice"><svg aria-hidden="true"><use href="#i-counter"/></svg>Counter</a>
+    <a href="#/inventory" data-route="inventory"><svg aria-hidden="true"><use href="#i-stock"/></svg>Stock</a>
+    <a href="#/orders" data-route="orders"><svg aria-hidden="true"><use href="#i-orders"/></svg>Orders</a>
+    <a href="#/credit" data-route="credit"><svg aria-hidden="true"><use href="#i-credit"/></svg>Credit</a>
+    <a href="#/settings" data-route="settings"><svg aria-hidden="true"><use href="#i-settings"/></svg>Settings</a>
+  </nav>
+  <dialog id="modal" aria-labelledby="modalTitle"><button class="modal-close icon-btn" data-close aria-label="Close">×</button><div id="modalBody"></div></dialog>
+</body>
+</html>

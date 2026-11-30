@@ -234,3 +234,22 @@ test("GET / serves index.html with appropriate headers", async () => {
   assert.ok(res.headers["content-type"].includes("text/html"));
   assert.ok(res.data.includes("MarketVoice AI"));
 });
+
+test("serves the standalone app manifest, worker, and install icons", async () => {
+  const manifest = await request("/manifest.webmanifest");
+  assert.equal(manifest.status, 200);
+  assert.match(manifest.headers["content-type"], /^application\/manifest\+json/);
+  assert.equal(manifest.data.display, "standalone");
+  const icons = manifest.data.icons;
+  assert.deepEqual(icons.map(icon => icon.sizes), ["192x192", "512x512"]);
+
+  const worker = await request("/sw.js");
+  assert.equal(worker.status, 200);
+  assert.match(worker.headers["content-type"], /^text\/javascript/);
+
+  for (const icon of icons) {
+    const response = await request(icon.src, "HEAD");
+    assert.equal(response.status, 200);
+    assert.equal(response.headers["content-type"], "image/png");
+  }
+});

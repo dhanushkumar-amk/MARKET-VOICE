@@ -2,7 +2,7 @@ node_modules
 data
 .env
 .git
-.edge-agent-final
+.edge-*
 tests
 docs
 *.sqlite
