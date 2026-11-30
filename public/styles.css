@@ -265,3 +265,4 @@ body.auth-screen #app { max-width: none; padding: 0; }
 .review-items { list-style: none; margin: 6px 0 0; padding: 0; }
 .review-items li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-block: 4px; }
 .simple-counter #counterBillLink { margin-top: 12px; }
+.clarify-product { display: grid; gap: 6px; margin-block: 12px; font-size: .9rem; font-weight: 600; }

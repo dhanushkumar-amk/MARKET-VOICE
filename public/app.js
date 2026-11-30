@@ -391,6 +391,23 @@
 
   async function speak(text, languageCode = listeningLanguage()) {
     if (!state.settings.ttsEnabled || !text) return;
+    const tamilVoices = languageCode === "ta-IN" ? (window.speechSynthesis?.getVoices() || [])
+      .filter(voice => /^ta(?:[-_]|$)/i.test(voice.lang)) : [];
+    const preferred = tamilVoices.find(voice => voice.name === state.settings.tamilVoice)
+      || tamilVoices.find(voice => /natural|neural|premium/i.test(voice.name)) || tamilVoices[0];
+    if (preferred && state.settings.tamilVoice !== "provider") {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.voice = preferred;
+      utterance.lang = preferred.lang;
+      utterance.rate = 0.92;
+      window.speechSynthesis.cancel();
+      const played = await new Promise(resolve => {
+        utterance.onend = () => resolve(true);
+        utterance.onerror = event => resolve(["interrupted", "canceled"].includes(event.error));
+        window.speechSynthesis.speak(utterance);
+      });
+      if (played) return;
+    }
     try {
       const response = await fetch("/api/speech/synthesize", {
         method: "POST",
@@ -409,7 +426,7 @@
         throw error;
       }
     } catch (error) {
-      if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
+      if (languageCode !== "ta-IN" && window.speechSynthesis && window.SpeechSynthesisUtterance) {
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.lang = languageCode;
         utterance.onerror = event => {
@@ -516,8 +533,19 @@
       <div class="turn-heading"><span>${turn.speakerMode === "customer" ? "Customer said" : "Merchant said"}</span><small>${escapeHtml(languageName(turn.sourceLanguage))} · ${escapeHtml(turn.speechProvider || "Typed")}</small></div>
       <p class="turn-original">${escapeHtml(turn.original)}</p>
       <div class="translation-block"><span>Translation for ${turn.speakerMode === "customer" ? "merchant" : "customer"}</span><strong>${escapeHtml(turn.translation || turn.translationError || "Translation unavailable")}</strong>${turn.translation && state.settings.ttsEnabled ? '<button id="replayTranslation" class="icon-btn" aria-label="Replay translated audio">▶</button>' : ""}</div>
+      ${(state.lastAgentRun?.unresolved || []).map((line, index) => `<label class="clarify-product">Which inventory item matches “${escapeHtml(line.text)}”?
+        <select data-clarify="${index}"><option value="">Choose product</option>${state.inventory.filter(p => line.unit === "unit" || p.unit === line.unit).map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join("")}</select></label>`).join("")}
       ${pending.length ? `<div class="detected-items"><div><span>Items to add</span><ul class="review-items">${pending.map(item => `<li><strong>${escapeHtml(item.product.name)}</strong><small>${item.quantity} ${escapeHtml(item.unit)}</small></li>`).join("")}</ul></div><button id="confirmDetectedBtn" class="btn primary">Confirm & add</button></div>` : state.lastAgentRun?.intent === "UNKNOWN" ? `<div class="clarify-note"><strong>Needs clarification</strong><span>${escapeHtml(state.lastAgentRun.reply)}</span></div>` : ""}
     `;
+    panel.querySelectorAll("[data-clarify]").forEach(select => {
+      select.onchange = () => {
+        const product = state.inventory.find(item => item.id === select.value);
+        if (!product) return;
+        const [line] = state.lastAgentRun.unresolved.splice(Number(select.dataset.clarify), 1);
+        state.pendingBillItems.push({ product, quantity: line.quantity, unit: product.unit });
+        renderConversationResult();
+      };
+    });
     document.getElementById("replayTranslation")?.addEventListener("click", () => speak(turn.translation, turn.targetLanguage));
     document.getElementById("confirmDetectedBtn")?.addEventListener("click", () => {
       const added = [...state.pendingBillItems];
@@ -1804,6 +1832,7 @@
               </div>
               <div class="field"><label for="setMerchantLanguage">Merchant language</label><select id="setMerchantLanguage">${LANGUAGES.map(([code, english, native]) => `<option value="${code}" ${state.settings.merchantLanguage === code ? "selected" : ""}>${english} · ${native}</option>`).join("")}</select></div>
               <div class="field"><label for="setCustomerLanguage">Default customer language</label><select id="setCustomerLanguage">${LANGUAGES.map(([code, english, native]) => `<option value="${code}" ${state.settings.customerLanguage === code ? "selected" : ""}>${english} · ${native}</option>`).join("")}</select></div>
+              <label class="field full">Tamil playback voice<select id="tamilVoice"></select></label>
               <div class="field full" style="display:flex;align-items:center;gap:10px;margin-top:6px;">
                 <input type="checkbox" id="setTts" ${state.settings.ttsEnabled ? "checked" : ""} style="width:20px;height:20px;">
                 <label for="setTts" style="margin:0;cursor:pointer;">Enable Voice Speech Synthesis (Speaks confirmations & counter-offers back)</label>
@@ -1817,6 +1846,18 @@
         </div>
       </div>
     `;
+
+    const voiceSelect = document.getElementById("tamilVoice");
+    const refreshVoices = () => {
+      const selected = voiceSelect.value || state.settings.tamilVoice || "auto";
+      const voices = window.speechSynthesis?.getVoices() || [];
+      voiceSelect.replaceChildren(new Option("Automatic · Tamil", "auto"), new Option("Gnani Tamil", "provider"));
+      voices.filter(voice => /^ta(?:[-_]|$)/i.test(voice.lang)).forEach(voice => voiceSelect.add(new Option(voice.name, voice.name)));
+      voiceSelect.value = selected;
+      if (!voiceSelect.value) voiceSelect.value = "auto";
+    };
+    refreshVoices();
+    window.speechSynthesis?.addEventListener("voiceschanged", refreshVoices, { once: true });
 
     apiGet("/api/config/status")
       .then(result => {
@@ -1840,6 +1881,7 @@
         state.settings.merchantLanguage = document.getElementById("setMerchantLanguage").value;
         state.settings.customerLanguage = document.getElementById("setCustomerLanguage").value;
         state.settings.primaryLanguage = state.settings.merchantLanguage;
+        state.settings.tamilVoice = voiceSelect.value;
         state.settings.ttsEnabled = document.getElementById("setTts").checked;
 
         persist();
