@@ -78,3 +78,47 @@ The browser UI lives in `public/`, server modules in `lib/`, and automated tests
 Environment variables are documented in `.env.example`.
 
 For provider accounts, secure environment setup, official documentation links, and the remaining activation work, see [docs/API_SETUP.md](docs/API_SETUP.md).
+
+## Version 1.0.0
+
+The shared catalog in `public/catalog.js` supplies 159 products to both inventory and speech matching. Existing inventories receive the new products on sign-in. Review sample prices, costs, and quantities before using a store for actual sales.
+
+### Application architecture
+
+```mermaid
+flowchart LR
+    Merchant[Merchant PWA] -->|Authenticated HTTP| Server[Node server]
+    Server --> Storage[(SQLite)]
+    Server --> Agent[Commerce agent]
+    Agent --> Catalog[Product catalog and price rules]
+    Agent --> Gemini[Gemini intent and translation]
+    Server --> Gnani[Gnani speech]
+```
+
+### Sale lifecycle
+
+```mermaid
+sequenceDiagram
+    actor M as Merchant
+    participant P as Counter
+    participant A as Commerce API
+    participant D as SQLite
+    M->>P: Speak or select products
+    P->>A: Resolve products and quantities
+    A-->>P: Matches and questions
+    M->>P: Confirm items and payment method
+    P->>A: Validate stock, margins and checkout
+    A-->>P: Receipt and updated inventory
+    P->>A: Save merchant state
+    A->>D: Persist order and stock
+```
+
+### Verify and release
+
+Run `npm ci`, `npm run build`, and `npm test`. Install Chromium with `npx playwright-core install chromium` and run `npm run test:e2e`. To use an existing Chromium installation, set `CHROMIUM_PATH` to its executable. The browser test uses an isolated database and verifies sign-in, the full inventory, product lookup, cash checkout, and stock and order history after reload.
+
+GitHub Actions runs these checks on pull requests, main, and version tags. A tag matching the package version triggers publication of a versioned GHCR image and GitHub Release after verification. For v1 the image tag is `v1.0.0`.
+
+### Deployment
+
+Run the Node service behind HTTPS for microphone and PWA support. Set `APP_ENV=production`, a private merchant password, your merchant email, and a randomly generated JWT secret of at least 32 characters. Mount a persistent volume at `/app/data` and back up SQLite. Keep provider keys server-side. This version supports a single merchant deployment. The checkout API and subsequent state save are separate requests, so a connection failure between them requires reconciliation before relying on financial records.

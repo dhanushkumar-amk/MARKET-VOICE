@@ -34,5 +34,6 @@ test("malformed configured model falls back to a verified default", () => {
 test("asks about each unresolved product in a mixed order", async () => {
   const result = await runCommerceAgent({ message: "1 kg Ponni Rice, 1 kg dal, 1 litre sunflower oil" }, { apiKey: "" });
   assert.equal(result.items[0].product.name, "Ponni Rice");
-  assert.deepEqual(result.unresolved.map(line => line.text), ["1 kg dal", "1 litre sunflower oil"]);
+  assert.equal(result.items[1].product.name, "Sunflower Oil");
+  assert.deepEqual(result.unresolved.map(line => line.text), ["1 kg dal"]);
 });
