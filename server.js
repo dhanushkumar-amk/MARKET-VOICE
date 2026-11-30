@@ -155,18 +155,26 @@ const server = http.createServer(async (req, res) => {
       user: { id: req.auth.sub, email: req.auth.email, role: req.auth.role },
       expiresAt: req.auth.exp * 1000
     });
-    if (req.method === "GET" && pathname === "/api/config/status") return send(res, 200, {
-      mode: "local-demo",
-      integrationsActive: Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY),
-      storage: "sqlite",
-      configured: {
-        auth: true,
-        database: true,
-        gnani: Boolean(process.env.GNANI_API_KEY),
-        gemini: Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY)
-      },
-      agent: { enabled: true, provider: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY ? "gemini" : "deterministic", model: usableModel(process.env.GEMINI_MODEL) }
-    });
+    if (req.method === "GET" && pathname === "/api/config/status") {
+      const hasGemini = Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY);
+      const hasOpenRouter = Boolean(process.env.OPENROUTER_API_KEY);
+      return send(res, 200, {
+        mode: "local-demo",
+        integrationsActive: hasGemini || hasOpenRouter,
+        storage: "sqlite",
+        configured: {
+          auth: true,
+          database: true,
+          gnani: Boolean(process.env.GNANI_API_KEY),
+          gemini: hasGemini
+        },
+        agent: {
+          enabled: true,
+          provider: hasGemini ? "gemini" : hasOpenRouter ? "openrouter" : "deterministic",
+          model: hasGemini ? usableModel(process.env.GEMINI_MODEL) : (process.env.OPENROUTER_MODEL || "google/gemini-2.5-flash")
+        }
+      });
+    }
     if (req.method === "GET" && pathname === "/api/state") {
       const result = store.getState(req.auth.sub);
       return send(res, 200, { ...result, storage: "sqlite" });

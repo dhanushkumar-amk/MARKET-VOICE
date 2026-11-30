@@ -37,3 +37,40 @@ test("asks about each unresolved product in a mixed order", async () => {
   assert.equal(result.items[1].product.name, "Sunflower Oil");
   assert.deepEqual(result.unresolved.map(line => line.text), ["1 kg dal"]);
 });
+
+test("agent falls back to OpenRouter when Gemini fails", async () => {
+  const fetchImpl = async (url) => {
+    if (String(url).includes("generativelanguage.googleapis.com")) {
+      return {
+        ok: false,
+        status: 429,
+        json: async () => ({ error: { message: "Quota exceeded" } })
+      };
+    }
+    return {
+      ok: true,
+      json: async () => ({
+        choices: [{
+          message: {
+            content: JSON.stringify({
+              intent: "ADD_ITEM",
+              productId: "prod-rice-ponni",
+              items: [{ productId: "prod-rice-ponni", quantity: 2 }],
+              offerPrice: 0,
+              amount: 0,
+              method: "CASH",
+              confidence: 0.95
+            })
+          }
+        }]
+      })
+    };
+  };
+  const result = await runCommerceAgent(
+    { message: "2 kg Ponni Rice", catalog: DEFAULT_CATALOG },
+    { apiKey: "gemini-key", openrouterApiKey: "or-key", fetchImpl, openrouterModel: "google/gemini-2.5-flash" }
+  );
+  assert.equal(result.source, "openrouter");
+  assert.equal(result.intent, "ADD_ITEM");
+  assert.equal(result.items[0].quantity, 2);
+});
