@@ -1,4 +1,4 @@
-const CACHE = "marketvoice-shell-v1";
+const CACHE = "marketvoice-shell-v4";
 const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/manifest.webmanifest", "/icons/icon.svg"];
 
 self.addEventListener("install", event => {

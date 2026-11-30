@@ -1021,13 +1021,6 @@
         <button id="clearCartBtn" class="btn secondary">Clear bill</button>
       </div>
 
-      <div class="counter-summary" aria-label="Today at a glance">
-        <div><span>Today</span><strong>₹${todaySales.toLocaleString("en-IN")}</strong></div>
-        <div><span>Completed sales</span><strong>${todayOrders.length}</strong></div>
-        <div><span>Low stock</span><strong>${lowStockCount}</strong></div>
-        <div class="speech-ready"><span>Speech</span><strong>Gnani ready</strong></div>
-      </div>
-
       <div class="voice-layout">
         <div class="voice-stage">
           <div class="language-pair">
@@ -1050,8 +1043,8 @@
           </div>
 
           <div class="speech-status">
-            <div class="wave"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-            <div><strong id="micLabel">Tap either speaker to begin</strong><small>Tap again to finish · maximum 20 seconds</small></div>
+            <div class="speak-orb"><span>◉</span></div>
+            <div><strong id="micLabel">Choose who is speaking</strong><small>Tap the active speaker again to finish</small></div>
           </div>
 
           <div id="conversationResult" class="conversation-result">
