@@ -42,7 +42,7 @@ const JWT_AUDIENCE = "marketvoice-web";
 const seenCheckouts = new Map();
 const store = createStore();
 
-if (APP_ENV === "production" && (!process.env.JWT_SECRET || JWT_SECRET.length < 32 || !process.env.AUTH_PASSWORD)) {
+if (APP_ENV === "production" && (!process.env.JWT_SECRET || JWT_SECRET.length < 32 || JWT_SECRET === "replace-with-at-least-32-random-characters" || JWT_SECRET === "marketvoice-local-development-secret-change-me" || AUTH_PASSWORD === "marketvoice-demo" || !process.env.AUTH_PASSWORD)) {
   throw new Error("Production requires JWT_SECRET (32+ characters) and AUTH_PASSWORD");
 }
 

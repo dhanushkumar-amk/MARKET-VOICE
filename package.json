@@ -8,9 +8,13 @@
     "dev": "node server.js",
     "build": "npm run check",
     "test": "node --test tests/*.test.js",
-    "check": "node --check server.js && node --check lib/agent.js && node --check lib/commerce.js && node --check lib/nlp.js && node --check lib/storage.js && node --check public/app.js && node --check public/sw.js"
+    "check": "node --check server.js && node --check lib/agent.js && node --check lib/commerce.js && node --check lib/nlp.js && node --check lib/storage.js && node --check public/app.js && node --check public/sw.js",
+    "test:e2e": "node --test tests/e2e/*.test.js"
   },
   "engines": {
     "node": ">=22"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.1"
   }
 }

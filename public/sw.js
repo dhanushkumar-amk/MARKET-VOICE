@@ -1,7 +1,7 @@
 const CACHE_PREFIX = "marketvoice-shell-";
-const CACHE = CACHE_PREFIX + "v10";
+const CACHE = CACHE_PREFIX + "v11";
 const SHELL = [
-  "/", "/index.html", "/styles.css", "/app.js", "/manifest.webmanifest",
+  "/", "/index.html", "/styles.css", "/app.js", "/catalog.js", "/manifest.webmanifest",
   "/icons/icon.svg", "/icons/icon-192.png", "/icons/icon-512.png"
 ];
 

@@ -5,19 +5,8 @@
   "use strict";
 
   // --- Default Initial Seed Data ---
-  const DEFAULT_CATALOG = [
-    { id: "prod-rice-ponni", name: "Ponni Rice", category: "Grains", unit: "kg", cost: 38, price: 52, marginPercent: 20, stock: 120, icon: "🌾", aliases: ["ponni rice", "ponni", "rice", "arisi", "chawal", "பொன்னி அரிசி", "பொன்னி", "அரிசி", "चावल"] },
-    { id: "prod-oil-groundnut", name: "Groundnut Oil", category: "Oils", unit: "litre", cost: 145, price: 185, marginPercent: 18, stock: 45, icon: "🛢️", aliases: ["groundnut oil", "peanut oil", "kadalai ennai", "moongfali tel", "கடலை எண்ணெய்", "मूंगफली का तेल", "వేరుశెనగ నూనె", "ಕಡಲೆಕಾಯಿ ಎಣ್ಣೆ", "നിലക്കടല എണ്ണ"] },
-    { id: "prod-oil-coconut", name: "Coconut Oil", category: "Oils", unit: "litre", cost: 168, price: 210, marginPercent: 18, stock: 32, icon: "🥥", aliases: ["coconut oil", "thengai ennai", "tengai ennai", "nariyal tel", "தேங்காய் எண்ணெய்", "தெங்காய் எண்ணெய்", "नारियल तेल", "కొబ్బరి నూనె", "ತೆಂಗಿನ ಎಣ್ಣೆ", "വെളിച്ചെണ്ണ", "নারকেল তেল", "નાળિયેર તેલ", "ਨਾਰੀਅਲ ਤੇਲ"] },
-    { id: "prod-dal-toor", name: "Toor Dal", category: "Pulses", unit: "kg", cost: 110, price: 145, marginPercent: 20, stock: 60, icon: "🥣", aliases: ["toor dal", "dal", "thuvaram paruppu", "paruppu", "arhar dal", "துவரம் பருப்பு", "பருப்பு", "दाल"] },
-    { id: "prod-salt-tata", name: "Tata Salt", category: "Spices & Essentials", unit: "packet", cost: 21, price: 28, marginPercent: 15, stock: 80, icon: "🧂", aliases: ["tata salt", "salt", "uppu", "namak", "டாடா உப்பு", "உப்பு", "नमक"] },
-    { id: "prod-atta-ashirvaad", name: "Aashirvaad Atta", category: "Flours", unit: "kg", cost: 210, price: 260, marginPercent: 16, stock: 35, icon: "🌾", aliases: ["aashirvaad atta", "atta", "wheat flour", "godhumai maavu", "maavu", "ஆசீர்வாத் கோதுமை மாவு", "கோதுமை மாவு", "आटा"] },
-    { id: "prod-sugar", name: "Refined Sugar", category: "Essentials", unit: "kg", cost: 36, price: 46, marginPercent: 18, stock: 90, icon: "🍬", aliases: ["sugar", "sarkkarai", "cheeni", "சர்க்கரை", "சீனி", "चीनी"] },
-    { id: "prod-tea-chakra", name: "Chakra Gold Tea", category: "Beverages", unit: "packet", cost: 85, price: 105, marginPercent: 16, stock: 50, icon: "☕", aliases: ["chakra gold tea", "tea", "chai", "theneer", "chaya", "தேயிலை", "டீத்தூள்", "चाय"] },
-    { id: "prod-cardamom", name: "Green Cardamom", category: "Spices", unit: "packet", cost: 75, price: 110, marginPercent: 28, stock: 25, icon: "🌿", aliases: ["cardamom", "elachi", "yelakkai", "elaichi", "ஏலக்காய்", "इलायची"] }
-  ];
-
   const DEFAULT_SETTINGS = {
+    catalogVersion: 1,
     businessName: "Sri Murugan Store",
     location: "Chennai · Tamil Nadu",
     upiId: "srimurugan@okaxis",
@@ -201,6 +190,14 @@
       if (Array.isArray(stored.cart)) state.cart = stored.cart;
       if (Number.isFinite(stored.discount)) state.discount = stored.discount;
       if (Array.isArray(stored.negotiations)) state.negotiations = stored.negotiations;
+      if (!stored.settings?.catalogVersion) {
+        const names = new Set(state.inventory.map(item => item.name.toLowerCase()));
+        const ids = new Set(state.inventory.map(item => item.id));
+        state.inventory.push(...DEFAULT_CATALOG.filter(item =>
+          item.id.startsWith("stock-") && !ids.has(item.id) && !names.has(item.name.toLowerCase())
+        ).map(item => structuredClone(item)));
+        await apiPut("/api/state", { state: { inventory: state.inventory, settings: state.settings } });
+      }
     } else {
       await apiPut("/api/state", { state: stateSnapshot() });
     }
