@@ -4,6 +4,10 @@ MarketVoice is a **multilingual voice bridge for Indian kirana counters**. A cus
 
 Gemini supervises the conversation and routes sales, negotiation, inventory, translation, and checkout work. Agents can interpret a request, but deterministic server tools remain authoritative for product matching, prices, margin floors, inventory, idempotency, and approval. Every run is auditable in SQLite while the internal trace stays out of the merchant's way.
 
+## One-minute demo
+
+[Watch the animated MarketVoice walkthrough (MP4)](docs/media/marketvoice-demo.mp4). Follow a one-litre sunflower oil sale from inventory lookup to receipt and order history. The video includes on-screen captions.
+
 ## Run locally
 
 Requirements: Node.js 22 or newer for built-in SQLite. The server and browser UI use no npm package dependencies.
@@ -37,12 +41,10 @@ Change these credentials and `JWT_SECRET` in `.env` before sharing or deploying 
 
 MarketVoice is an installable PWA. In Chrome or Edge, use the browser's install control (or the **Install app** button when it appears) to add the Counter to a phone/tablet home screen. The app shell can load offline. Sign-in, sales, inventory, and provider calls require a server connection.
 
-For the hackathon container submission:
+For a local Docker demo, use Docker Compose 2.24 or newer. The environment file is optional.
 
 ```powershell
-Copy-Item .env.example .env
-# Add GNANI_API_KEY and GEMINI_API_KEY to .env
-docker compose up --build
+docker compose up -d --build --wait
 ```
 
 Then open `http://localhost:3000`. SQLite persists in the `marketvoice-data` Docker volume.
