@@ -237,7 +237,7 @@ const server = http.createServer(async (req, res) => {
     if (file !== ROOT && !file.startsWith(`${ROOT}${path.sep}`)) return send(res, 403, { error: "Forbidden" });
     if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(ROOT, "index.html");
     const ext = path.extname(file);
-    res.writeHead(200, { "Content-Type": types[ext] || "application/octet-stream", "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self';" });
+    res.writeHead(200, { "Content-Type": types[ext] || "application/octet-stream", "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self';" });
     if (req.method === "HEAD") return res.end();
     fs.createReadStream(file).pipe(res);
   } catch (error) {
