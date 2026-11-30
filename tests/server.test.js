@@ -10,6 +10,7 @@ process.env.JWT_SECRET = "test-jwt-secret-that-is-long-enough-for-tests";
 process.env.SQLITE_PATH = ":memory:";
 process.env.GEMINI_API_KEY = "";
 process.env.GOOGLE_API_KEY = "";
+process.env.OPENROUTER_API_KEY = "";
 const server = require("../server");
 
 let authToken = "";
