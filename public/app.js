@@ -343,18 +343,6 @@
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Speech transcription failed");
-      if (state.activeRoute === "voice") {
-        const targetLanguage = listeningLanguage();
-        const translated = await apiPost("/api/translate", {
-          text: result.transcript, sourceLanguage: speakingLanguage(), targetLanguage
-        });
-        const output = document.getElementById("sellerTranslation");
-        if (output) {
-          output.textContent = translated.translation;
-          await speak(translated.translation, targetLanguage);
-        }
-        return;
-      }
       await handleVoiceTranscript(result.transcript, { speechProvider: "Gnani", detectedLanguage: result.detectedLanguageCode });
     } catch (error) {
       showToast(error.message, "warn");
@@ -521,6 +509,8 @@
       state.pendingBillItems = [];
       renderConversationResult();
       renderVoiceCart();
+      const billLink = document.getElementById("counterBillLink");
+      if (billLink) billLink.hidden = !state.cart.length;
       showToast(`${added.length} item${added.length === 1 ? "" : "s"} added to the bill`);
     });
   }
@@ -1002,8 +992,11 @@
           <svg aria-hidden="true"><use href="#i-counter"/></svg>
         </button>
         <p id="micLabel" role="status" aria-live="polite"></p>
-        <output id="sellerTranslation"></output>
+        <div id="conversationResult" aria-live="polite"></div>
+        <a id="counterBillLink" class="btn secondary" href="#/sale" hidden>Review bill</a>
       </section>`;
+    document.getElementById("counterBillLink").hidden = !state.cart.length;
+    if (state.lastConversation) renderConversationResult();
     for (const key of ["merchantLanguage", "customerLanguage"]) {
       document.getElementById(key).onchange = event => {
         state.settings[key] = event.target.value;
