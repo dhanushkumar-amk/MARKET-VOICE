@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>MarketVoice AI — Multilingual Voice POS for Indian Shops</title>
+  <meta name="description" content="Bridge language gaps at every neighborhood shop counter. Speak naturally across 10 Indian languages, confirm items, and bill in seconds.">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <style>
+    :root {
+      --paper: #f5f4ef;
+      --white: #ffffff;
+      --ink: #202923;
+      --muted: #5f6b63;
+      --green: #264c37;
+      --green2: #365e43;
+      --mint: #edf1e8;
+      --lime: #d9ecaa;
+      --line: #e1e5dc;
+      --rail: #192a23;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 16px/1.6 "Inter", "Segoe UI", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+
+    /* Top Nav */
+    .nav {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(245, 244, 239, 0.9);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav-inner {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 68px;
+    }
+    .brand {
+      display: inline-flex; align-items: center; gap: 10px;
+      font-weight: 750; font-size: 1.15rem; letter-spacing: -0.04em;
+    }
+    .brand-mark {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: var(--rail); color: var(--lime);
+      display: grid; place-items: center;
+    }
+    .brand-mark svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+    .nav-links { display: flex; align-items: center; gap: 24px; color: var(--muted); font-size: 0.95rem; font-weight: 500; }
+    .nav-links a:hover { color: var(--ink); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 12px 22px; border-radius: 10px; font-weight: 600; font-size: 0.95rem;
+      transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { background: var(--green); color: var(--white); box-shadow: 0 6px 18px rgba(38, 76, 55, 0.22); }
+    .btn-primary:hover { background: var(--green2); }
+    .btn-secondary { background: var(--white); color: var(--ink); border: 1px solid var(--line); }
+    .btn-secondary:hover { background: var(--mint); }
+    .btn-lime { background: var(--lime); color: var(--rail); font-weight: 700; }
+
+    /* Section 1: Single-Column Hero */
+    .hero {
+      padding: 88px 0 76px;
+      text-align: center;
+      border-bottom: 1px solid var(--line);
+    }
+    .hero-col {
+      max-width: 740px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 999px;
+      background: var(--mint); border: 1px solid var(--line);
+      color: var(--green); font-size: 0.85rem; font-weight: 650;
+      margin-bottom: 22px;
+    }
+    .eyebrow-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+    .hero h1 {
+      margin: 0 0 18px;
+      font-size: clamp(2.4rem, 5vw, 3.8rem);
+      line-height: 1.06;
+      letter-spacing: -0.045em;
+      color: var(--ink);
+    }
+    .hero p {
+      margin: 0 0 32px;
+      font-size: clamp(1.05rem, 1.8vw, 1.22rem);
+      color: var(--muted);
+      max-width: 620px;
+    }
+    .hero-ctas {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 14px;
+      margin-bottom: 42px;
+    }
+    .hero-metrics {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 28px;
+      padding-top: 28px;
+      border-top: 1px solid var(--line);
+      width: 100%;
+    }
+    .metric strong { display: block; font-size: 1.35rem; letter-spacing: -0.03em; color: var(--green); }
+    .metric span { font-size: 0.88rem; color: var(--muted); }
+
+    /* Shared Section Styles */
+    section.band { padding: 76px 0; border-bottom: 1px solid var(--line); }
+    section.band.alt { background: var(--white); }
+    .sec-head { max-width: 640px; margin-bottom: 40px; }
+    .sec-tag {
+      display: inline-block; font-size: 0.8rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--green); margin-bottom: 8px;
+    }
+    .sec-head h2 {
+      margin: 0 0 10px;
+      font-size: clamp(1.7rem, 3vw, 2.3rem);
+      line-height: 1.15; letter-spacing: -0.035em;
+    }
+    .sec-head p { margin: 0; color: var(--muted); font-size: 1.02rem; }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+
+    .card {
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 24px;
+    }
+    section.band.alt .card { background: var(--paper); }
+    .card-num {
+      width: 32px; height: 32px; border-radius: 8px;
+      background: var(--lime); color: var(--rail);
+      font-weight: 750; font-size: 0.9rem;
+      display: grid; place-items: center; margin-bottom: 14px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 1.1rem; letter-spacing: -0.02em; }
+    .card p { margin: 0; color: var(--muted); font-size: 0.94rem; }
+
+    /* Language Pills */
+    .lang-strip { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 32px; }
+    .lang-pill {
+      padding: 8px 14px; border-radius: 999px;
+      background: var(--mint); border: 1px solid var(--line);
+      font-size: 0.9rem; font-weight: 600; color: var(--ink);
+    }
+
+    /* Live Counter Preview Box */
+    .preview-box {
+      background: var(--rail); color: #eef4ec;
+      border-radius: 16px; padding: 28px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 24px;
+      align-items: center;
+    }
+    .preview-bubble {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px; padding: 18px;
+    }
+    .preview-bubble small { display: block; color: var(--lime); font-weight: 650; margin-bottom: 6px; }
+    .preview-bubble strong { display: block; font-size: 1.12rem; margin-bottom: 4px; }
+
+    /* Final CTA Band */
+    .cta-band {
+      background: var(--rail); color: var(--white);
+      padding: 80px 0; text-align: center;
+    }
+    .cta-band h2 {
+      margin: 0 0 12px;
+      font-size: clamp(1.8rem, 3.2vw, 2.5rem);
+      letter-spacing: -0.035em;
+    }
+    .cta-band p { margin: 0 auto 28px; max-width: 560px; color: #c7d5c9; }
+    .footer {
+      background: var(--rail); color: #9cb0a0;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      padding: 24px 0; font-size: 0.88rem;
+    }
+    .footer-inner { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+
+    @media (max-width: 860px) {
+      .grid-3, .grid-4, .grid-2, .preview-box { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="/landing.html">
+        <span class="brand-mark">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2m3-5v10m4-14v18m4-14v10m3-5h2"/></svg>
+        </span>
+        <span>MarketVoice</span>
+      </a>
+      <nav class="nav-links" aria-label="Landing navigation">
+        <a href="#problem">Problem</a>
+        <a href="#workflow">How it works</a>
+        <a href="#features">Features</a>
+        <a href="#reliability">Architecture</a>
+      </nav>
+      <a class="btn btn-primary" href="/">Open Counter →</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- SECTION 1: SINGLE-COLUMN HERO -->
+    <section class="hero">
+      <div class="wrap hero-col">
+        <span class="eyebrow"><span class="eyebrow-dot"></span>Voice-First Multilingual POS for Indian Merchants</span>
+        <h1>One counter.<br>Ten languages. Zero friction.</h1>
+        <p>Customers speak naturally in their own language. MarketVoice translates, extracts exact items and quantities, and lets the shopkeeper confirm every bill in seconds.</p>
+        <div class="hero-ctas">
+          <a class="btn btn-primary" href="/">Launch Live Counter →</a>
+          <a class="btn btn-secondary" href="#workflow">See How It Works</a>
+        </div>
+        <div class="hero-metrics">
+          <div class="metric"><strong>10 Languages</strong><span>Indian speech &amp; translation</span></div>
+          <div class="metric"><strong>150+ Items</strong><span>Ready kirana catalog</span></div>
+          <div class="metric"><strong>1-Command</strong><span>Zero-secret Docker start</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: THE PROBLEM -->
+    <section id="problem" class="band alt">
+      <div class="wrap">
+        <div class="sec-head">
+          <span class="sec-tag">01 · The Problem</span>
+          <h2>Language barriers slow down busy neighborhood counters</h2>
+          <p>When a customer speaks Tamil or Hindi and the merchant prefers another language, small misunderstandings cost time and trust.</p>
+        </div>
+        <div class="grid-3">
+          <article class="card">
+            <div class="card-num">01</div>
+            <h3>Misunderstood quantities</h3>
+            <p>Mixed units, local aliases, and noisy counters make it easy to mishear kilos, litres, or packs during rush hour.</p>
+          </article>
+          <article class="card">
+            <div class="card-num">02</div>
+            <h3>Uncontrolled bargaining</h3>
+            <p>Verbal price negotiations without quick margin visibility can accidentally push a sale below cost.</p>
+          </article>
+          <article class="card">
+            <div class="card-num">03</div>
+            <h3>Scattered shop records</h3>
+            <p>Juggling paper bills, stock counts, and customer khata credit separately slows down the next customer in line.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: HOW IT WORKS -->
+    <section id="workflow" class="band">
+      <div class="wrap">
+        <div class="sec-head">
+          <span class="sec-tag">02 · How It Works</span>
+          <h2>Merchant stays in charge from voice to receipt</h2>
+          <p>MarketVoice translates the conversation and prepares the bill — nothing is added or checked out without your tap.</p>
+        </div>
+        <div class="grid-4" style="margin-bottom:28px;">
+          <article class="card">
+            <div class="card-num">1</div>
+            <h3>Speak naturally</h3>
+            <p>Choose seller and customer languages, then tap to record or type the order.</p>
+          </article>
+          <article class="card">
+            <div class="card-num">2</div>
+            <h3>Translate &amp; extract</h3>
+            <p>AI translates the turn and matches products and quantities from your catalog.</p>
+          </article>
+          <article class="card">
+            <div class="card-num">3</div>
+            <h3>Review &amp; confirm</h3>
+            <p>Resolve any unclear item in one tap and confirm before it enters the bill.</p>
+          </article>
+          <article class="card">
+            <div class="card-num">4</div>
+            <h3>Bill &amp; update stock</h3>
+            <p>Complete via Cash, UPI, or Credit Book — receipt and inventory update automatically.</p>
+          </article>
+        </div>
+        <div class="preview-box">
+          <div>
+            <span class="sec-tag" style="color:var(--lime);">Live Counter Example</span>
+            <h3 style="margin:0 0 8px;font-size:1.45rem;">Tamil Seller ↔ English Customer</h3>
+            <p style="margin:0;color:#c7d5c9;">Customer asks for 2 kg Ponni Rice. MarketVoice translates to Tamil, plays Tamil TTS, and stages 2 kg Ponni Rice (₹104) for confirmation.</p>
+          </div>
+          <div class="preview-bubble">
+            <small>Translation for Seller · Tamil (தமிழ்)</small>
+            <strong>2 கிலோ பொன்னி அரிசி</strong>
+            <span style="color:#b8cabd;font-size:0.9rem;">Detected: Ponni Rice · 2 kg → Ready to Confirm &amp; Add</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: LANGUAGES & FEATURES -->
+    <section id="features" class="band alt">
+      <div class="wrap">
+        <div class="sec-head">
+          <span class="sec-tag">03 · Features</span>
+          <h2>Ten Indian languages and complete store operations</h2>
+          <p>Everything a neighborhood store needs to run smoothly on mobile or desktop.</p>
+        </div>
+        <div class="lang-strip" aria-label="Supported languages">
+          <span class="lang-pill">English</span>
+          <span class="lang-pill">Tamil · தமிழ்</span>
+          <span class="lang-pill">Hindi · हिन्दी</span>
+          <span class="lang-pill">Telugu · తెలుగు</span>
+          <span class="lang-pill">Kannada · ಕನ್ನಡ</span>
+          <span class="lang-pill">Malayalam · മലയാളം</span>
+          <span class="lang-pill">Marathi · मराठी</span>
+          <span class="lang-pill">Bengali · বাংলা</span>
+          <span class="lang-pill">Gujarati · ગુજરાતી</span>
+          <span class="lang-pill">Punjabi · ਪੰਜਾਬੀ</span>
+        </div>
+        <div class="grid-3">
+          <article class="card">
+            <h3>Margin-safe negotiation</h3>
+            <p>Automatically checks customer price offers against your configured cost and minimum margin floor.</p>
+          </article>
+          <article class="card">
+            <h3>Inventory &amp; stock alerts</h3>
+            <p>150+ preloaded kirana products with instant search and atomic stock deduction on every checkout.</p>
+          </article>
+          <article class="card">
+            <h3>Orders, receipts &amp; khata</h3>
+            <p>Printable digital receipts, searchable order history, UPI QR/URI generation, and customer credit tracking.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: RELIABILITY & ARCHITECTURE -->
+    <section id="reliability" class="band">
+      <div class="wrap">
+        <div class="sec-head">
+          <span class="sec-tag">04 · Built for Reliability</span>
+          <h2>Works with AI providers — and still works without them</h2>
+          <p>Engineered so a neighborhood shop never stops billing even if an external API hits a rate limit.</p>
+        </div>
+        <div class="grid-2">
+          <article class="card">
+            <h3>Multi-provider AI + deterministic fallback</h3>
+            <p>Uses Gemini with automatic OpenRouter fallback for translation and intent extraction, backed by a deterministic local NLP commerce parser.</p>
+          </article>
+          <article class="card">
+            <h3>Zero-secret Docker &amp; SQLite</h3>
+            <p>Runs locally with Node 22 built-in SQLite and starts in one Docker command with zero required API keys or external database setup.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 6: FINAL CTA -->
+    <section class="cta-band">
+      <div class="wrap">
+        <h2>Ready to test MarketVoice at the counter?</h2>
+        <p>Open the live interactive POS counter, pick any two Indian languages, and complete a full sale in under a minute.</p>
+        <a class="btn btn-lime" href="/">Open Live Counter →</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span>MarketVoice AI · Multilingual Voice-First Point of Sale</span>
+      <span>Built for Indian Neighborhood Merchants</span>
+    </div>
+  </footer>
+</body>
+</html>
