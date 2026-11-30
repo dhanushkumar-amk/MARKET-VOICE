@@ -65,5 +65,15 @@
     <a href="#/settings" data-route="settings"><svg aria-hidden="true"><use href="#i-settings"/></svg>Settings</a>
   </nav>
   <dialog id="modal" aria-labelledby="modalTitle"><button class="modal-close icon-btn" data-close aria-label="Close">×</button><div id="modalBody"></div></dialog>
+  <dialog id="voiceDialog" aria-labelledby="voiceTitle">
+    <button type="button" id="cancelVoice" class="text-btn">Cancel</button>
+    <div class="voice-center">
+      <h2 id="voiceTitle">Record voice</h2>
+      <button type="button" id="finishVoice" aria-label="Finish recording" disabled>
+        <svg aria-hidden="true"><use href="#i-counter"/></svg>
+      </button>
+      <p id="voiceHint" role="status"></p>
+    </div>
+  </dialog>
 </body>
 </html>

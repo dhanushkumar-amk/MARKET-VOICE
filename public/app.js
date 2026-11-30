@@ -261,6 +261,27 @@
     return state.speakerMode === "merchant" ? state.settings.customerLanguage : state.settings.merchantLanguage;
   }
 
+  const voiceDialog = document.getElementById("voiceDialog");
+  const finishVoice = document.getElementById("finishVoice");
+  let recordingAttempt = 0;
+
+  function cancelVoice() {
+    recordingAttempt++;
+    clearTimeout(recordingTimer);
+    if (mediaRecorder?.state === "recording") {
+      mediaRecorder.onstop = null;
+      mediaRecorder.stop();
+    }
+    mediaStream?.getTracks().forEach(track => track.stop());
+    state.speechStatus = "idle";
+    voiceDialog.close();
+    updateMicUI(false);
+  }
+
+  document.getElementById("cancelVoice").onclick = cancelVoice;
+  voiceDialog.oncancel = event => { event.preventDefault(); cancelVoice(); };
+  finishVoice.onclick = () => toggleSpeech();
+
   async function toggleSpeech() {
     if (state.speechStatus === "listening" && mediaRecorder?.state === "recording") {
       state.speechStatus = "processing";
@@ -272,19 +293,34 @@
       showToast("Microphone recording is unavailable. Type the message below.", "warn");
       return;
     }
+    const attempt = ++recordingAttempt;
+    finishVoice.disabled = true;
+    document.getElementById("voiceTitle").textContent = languageName(speakingLanguage());
+    document.getElementById("voiceHint").textContent = "Waiting for microphone…";
+    voiceDialog.showModal();
     state.speechStatus = "requesting";
     try {
       if (activeAudio) { activeAudio.pause(); activeAudio = null; }
-      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+      if (attempt !== recordingAttempt) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      mediaStream = stream;
       mediaChunks = [];
       mediaRecorder = new MediaRecorder(mediaStream);
       mediaRecorder.ondataavailable = event => { if (event.data.size) mediaChunks.push(event.data); };
       mediaRecorder.onstop = processRecording;
       mediaRecorder.start();
       state.speechStatus = "listening";
+      finishVoice.disabled = false;
+      finishVoice.focus();
+      document.getElementById("voiceHint").textContent = "Listening · Tap to finish";
       updateMicUI(true);
       recordingTimer = setTimeout(() => { if (mediaRecorder?.state === "recording") mediaRecorder.stop(); }, 20000);
     } catch (error) {
+      if (attempt !== recordingAttempt) return;
+      voiceDialog.close();
       state.speechStatus = "idle";
       mediaStream?.getTracks().forEach(track => track.stop());
       showToast(`Microphone unavailable: ${error.message}`, "warn");
@@ -292,6 +328,7 @@
   }
 
   async function processRecording() {
+    voiceDialog.close();
     clearTimeout(recordingTimer);
     state.speechStatus = "processing";
     updateMicUI(false, "Converting speech with Gnani…");
