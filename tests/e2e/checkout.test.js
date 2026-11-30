@@ -20,7 +20,10 @@ test("merchant checks stock, sells sunflower oil and restores the order after re
   await once(server, "listening");
   t.after(() => new Promise(resolve => server.close(resolve)));
 
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+    args: process.env.CI ? ["--no-sandbox", "--disable-setuid-sandbox"] : []
+  });
   try {
     const page = await browser.newPage();
     const errors = [];
