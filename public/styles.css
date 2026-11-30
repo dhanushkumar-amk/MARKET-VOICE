@@ -256,3 +256,12 @@ body.auth-screen #app { max-width: none; padding: 0; }
   #finishVoice:enabled { animation: voice-breathe 1.6s ease-in-out infinite alternate; }
   @keyframes voice-breathe { to { box-shadow: 0 0 0 14px #d9ecaa20; } }
 }
+.simple-counter:has(#conversationResult:not(:empty)) .seller-mic { width: 90px; margin: 28px auto 8px; }
+.simple-counter #conversationResult:not(:empty) { margin-top: 20px; padding: clamp(16px, 3vw, 26px); background: white; border-radius: 12px; text-align: left; overflow-wrap: anywhere; }
+.simple-counter .translation-block { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding-block: 14px; }
+.simple-counter .translation-block > span { grid-column: 1 / -1; }
+.simple-counter .translation-block strong { font-size: 1.13rem; line-height: 1.5; }
+.simple-counter .detected-items { display: grid; gap: 12px; margin-top: 0; }
+.review-items { list-style: none; margin: 6px 0 0; padding: 0; }
+.review-items li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-block: 4px; }
+.simple-counter #counterBillLink { margin-top: 12px; }

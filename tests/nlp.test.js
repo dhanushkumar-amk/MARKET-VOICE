@@ -58,3 +58,10 @@ test("parseVoiceInput parses discount, clear cart, and checkout", () => {
   assert.equal(parseVoiceInput("Clear cart").intent, "CLEAR_CART");
   assert.equal(parseVoiceInput("Bill podu UPI").intent, "CHECKOUT");
 });
+
+test("other varieties of dal do not select Toor Dal through a generic alias", () => {
+  for (const phrase of ["1 kg urad dal", "1 kg chana dal", "1 kg moong dal", "ஒரு kg கடலைப்பருப்பு", "ஒரு kg உளுந்தம்பருப்பு"]) {
+    assert.equal(matchProduct(phrase), null);
+  }
+  assert.equal(matchProduct("1 kg toor dal").name, "Toor Dal");
+});
