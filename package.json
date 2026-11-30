@@ -6,8 +6,15 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
+    "build": "node scripts/build-react.mjs",
     "test": "node --test tests/*.test.js",
     "check": "node --check server.js && node --check lib/agent.js && node --check lib/commerce.js && node --check lib/nlp.js && node --check lib/storage.js && node --check dist/app.js"
   },
-  "engines": { "node": ">=22" }
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "@vitejs/plugin-react": "latest",
+    "vite": "latest",
+    "react": "latest",
+    "react-dom": "latest"
+  }
 }
