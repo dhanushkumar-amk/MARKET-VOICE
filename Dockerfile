@@ -8,7 +8,7 @@ ENV HOST=0.0.0.0
 COPY package*.json ./
 COPY server.js .
 COPY lib ./lib
-COPY dist ./dist
+COPY public ./public
 
 RUN mkdir -p /app/data && chown -R node:node /app
 USER node

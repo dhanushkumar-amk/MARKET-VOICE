@@ -29,7 +29,7 @@ loadLocalEnv();
 
 const { createStore } = require("./lib/storage");
 
-const ROOT = path.join(__dirname, "dist");
+const ROOT = path.join(__dirname, "public");
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "127.0.0.1";
 const APP_ENV = process.env.APP_ENV || "development";
@@ -46,7 +46,7 @@ if (APP_ENV === "production" && (!process.env.JWT_SECRET || JWT_SECRET.length < 
   throw new Error("Production requires JWT_SECRET (32+ characters) and AUTH_PASSWORD");
 }
 
-const types = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".json": "application/json", ".webmanifest": "application/manifest+json; charset=utf-8" };
+const types = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".webmanifest": "application/manifest+json; charset=utf-8" };
 const send = (res, status, body, type = "application/json; charset=utf-8") => {
   res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
   res.end(type.startsWith("application/json") ? JSON.stringify(body) : body);
