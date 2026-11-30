@@ -1,126 +1,161 @@
 # MarketVoice AI
 
-MarketVoice is a **multilingual voice bridge for Indian kirana counters**. A customer and merchant can speak different Indian languages; MarketVoice transcribes both turns with Gnani, translates for the other person, understands confirmed product requests, and prepares a safe physical-store bill. The merchant retains final approval before a request changes the bill.
+**Speak locally. Sell universally.**
 
-Gemini supervises the conversation and routes sales, negotiation, inventory, translation, and checkout work. Agents can interpret a request, but deterministic server tools remain authoritative for product matching, prices, margin floors, inventory, idempotency, and approval. Every run is auditable in SQLite while the internal trace stays out of the merchant's way.
+MarketVoice AI is a **multilingual, voice-first commerce copilot for Indian kirana stores and street merchants**. A customer and merchant can speak different Indian languages—MarketVoice transcribes both turns with **Gnani AI**, translates between them with **Gemini** (with **OpenRouter** fallback), resolves confirmed product requests against a **159-item catalog**, enforces **deterministic margin floors** during bargaining, and prepares a safe physical-store bill with **SQLite** persistence. The merchant always retains final approval before any item or discount changes the bill.
 
-## One-minute demo
+---
 
-[Watch the animated MarketVoice walkthrough (MP4)](docs/media/marketvoice-demo.mp4). Follow a one-litre sunflower oil sale from inventory lookup to receipt and order history. The video includes on-screen captions.
+## Demo & Pitch
 
-## Run locally
+![MarketVoice Counter UI](docs/media/marketvoice-counter.png)
 
-Requirements: Node.js 22 or newer for built-in SQLite. The server and browser UI use no npm package dependencies.
+- **Demo Video:** [Watch MarketVoice.mp4](docs/media/MarketVoice.mp4)
+- **Pitch Deck:** [MarketVoice Pitch (PDF)](docs/marketvoice-pitch.pdf) | [Interactive HTML Deck](docs/pitch-deck.html)
+
+---
+
+## Key Capabilities
+
+- **Bilingual Voice Bridge (10 Indian Languages):** Independent merchant and customer language selectors powered by Gnani STT/TTS and Gemini/OpenRouter translation, with a typed command fallback for noisy counters.
+- **Agent Supervisor + Deterministic Guardrails:** Gemini routes sales, negotiation, inventory, translation, and credit-summary intents (with OpenRouter and deterministic fallbacks), while server-side rules remain authoritative for pricing, gross-margin floors, stock checks, and idempotent checkout.
+- **Margin-Safe Bargaining:** Evaluates customer offers against `ceil_to_paise(cost / (1 - margin_percent / 100))` and generates safe counteroffers without exposing private cost or margin data to the customer.
+- **Physical-Store Checkout & Credit Book:** Supports Cash, UPI request URI generation (explicitly marked as unverified until manual confirmation), and Credit Book accounts with repayment tracking.
+- **Installable PWA & Zero-Dependency Runtime:** Built on Node.js 22+ built-in `http` and `node:sqlite`, with a vanilla HTML/CSS/JS PWA (`public/`) that installs on phones and tablets.
+- **Protected Merchant Sessions:** Signed HS256 JWT authentication, scoped SQLite state, and auditable agent run history.
+
+---
+
+## Architecture
+
+![MarketVoice AI — System Architecture](docs/media/architecture-sketch.jpg)
+
+### Sale Lifecycle
+
+![MarketVoice AI — Sale Lifecycle](docs/media/sale-lifecycle-sketch.jpg)
+
+---
+
+## Run Locally
+
+### Option 1: Node.js (22 or newer)
 
 ```powershell
 npm test
 npm start
 ```
 
-Open [http://127.0.0.1:3000](http://127.0.0.1:3000). The counter accepts recorded speech, typed requests, or products added directly from the catalog.
-
-Sign in with the default local account:
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000) and sign in with the default local demo account:
 
 ```text
-Email: merchant@marketvoice.local
+Email:    merchant@marketvoice.local
 Password: marketvoice-demo
 ```
 
-Change these credentials and `JWT_SECRET` in `.env` before sharing or deploying the app.
+> Change `AUTH_EMAIL`, `AUTH_PASSWORD`, and `JWT_SECRET` in `.env` before sharing or deploying.
 
-1. Choose the merchant language and customer language independently.
-2. Use the customer demo phrase `मुझे दो किलो पोन्नी चावल चाहिए`.
-3. Review the detected `2 kg Ponni Rice` item. Tamil translation is available when Gemini is configured.
-4. Click **Confirm & add**; items never enter the bill before this confirmation.
-5. Try `ஒரு லிட்டர் தேங்காய் எண்ணெய்` to verify the exact Coconut Oil match.
-6. Try an offer such as `Can you give Ponni Rice for 45 rupees?` to test the margin policy.
-7. Complete the physical sale with Cash, UPI request, or Credit sale.
-8. Open Inventory and Orders to verify the stock movement and receipt. Use Credit book to manage accounts and record repayments.
+### Try These Counter Flows
+1. Set merchant and customer languages independently (e.g., Tamil and Hindi).
+2. Enter or speak `मुझे दो किलो पोन्नी चावल चाहिए` -> review detected `2 kg Ponni Rice` -> click **Confirm & add**.
+3. Try `ஒரு லிட்டர் தேங்காய் எண்ணெய்` to verify exact Tamil Coconut Oil matching.
+4. Test margin protection with `Can you give Ponni Rice for 45 rupees?`.
+5. Complete checkout with **Cash**, **UPI request**, or **Credit sale**, then check **Inventory**, **Orders**, and **Credit book**.
 
-### Install as an app or run with Docker
-
-MarketVoice is an installable PWA. In Chrome or Edge, use the browser's install control (or the **Install app** button when it appears) to add the Counter to a phone/tablet home screen. The app shell can load offline. Sign-in, sales, inventory, and provider calls require a server connection.
-
-For a local Docker demo, use Docker Compose 2.24 or newer. The environment file is optional.
+### Option 2: Docker Compose
 
 ```powershell
 docker compose up -d --build --wait
 ```
 
-Then open `http://localhost:3000`. SQLite persists in the `marketvoice-data` Docker volume.
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000). SQLite data persists in the `marketvoice-data` Docker volume.
 
-The microphone records a bounded WAV clip in the browser and sends it to the server. The server calls Gnani STT and returns the transcript; Gnani TTS speaks the translated response. The typed command field remains available for noisy counters or provider outages.
+---
 
-## What is real in this MVP
+## Deploy (Render Backend + Vercel Frontend)
 
-- Server-side parsing, exact multilingual product matching, price-floor evaluation, stock checks, discount-floor validation, idempotent checkout, and UPI URI generation
-- Signed JWT merchant login with protected API routes and session restoration
-- Agent supervisor with specialist commerce and translation agents plus auditable SQLite run history
-- Gemini structured intent routing with deterministic fallback when the provider is unavailable
-- SQLite persistence for inventory, draft cart, orders, settings, credit accounts, and negotiation outcomes
-- Explicit payment states; a UPI request is never presented as verified payment
-- Gnani STT/TTS adapters, Gemini translation, and automated unit/API tests with provider calls mocked in the suite
+MarketVoice is pre-configured for split deployment using [render.yaml](render.yaml) (Node.js API) and [vercel.json](vercel.json) (static PWA with `/api/*` rewrite to Render so requests stay same-origin).
 
-## Demo limitations
+### 1. Deploy the Backend on Render
+1. In **Render Dashboard** -> **New** -> **Blueprint**, connect `dhanushkumar-amk/MARKET-VOICE` on branch `main`.
+2. Set your production environment variables in Render:
+   - `AUTH_EMAIL` and a strong `AUTH_PASSWORD` (required when `APP_ENV=production`)
+   - `JWT_SECRET` (auto-generated by `render.yaml`, or 32+ random characters)
+   - `GEMINI_API_KEY` / `GOOGLE_API_KEY`, `OPENROUTER_API_KEY`, `GNANI_API_KEY` (as available)
+3. Copy your live Render URL (e.g., `https://marketvoice-api.onrender.com`).
 
-This is a clean local vertical slice, not the production architecture described in `MARKETVOICE.md`. Merchant data is stored in `data/marketvoice.sqlite` and scoped to the authenticated JWT subject. Local JWT login is implemented, but account registration, password recovery, password hashing, revocation, and true multi-user tenant administration are not. UPI confirmation is manual. Do not use this build for real financial records.
+> **SQLite Persistence Note:** Render's free tier uses an ephemeral filesystem. For persistent SQLite across redeploys, attach a Render Disk at `/app/data` and set `SQLITE_PATH=/app/data/marketvoice.sqlite`.
 
-Neon remains a future production persistence option, and a managed identity provider can replace local JWT login later. Gnani's current REST contracts are implemented for bounded STT/TTS clips; test the exact languages and account quotas before production use.
+### 2. Deploy the Frontend on Vercel
 
-## Commands
+Run the deployment script from the project root:
 
 ```powershell
-npm start   # serve the application on PORT (default 3000)
-npm test    # run commerce, NLP, and HTTP tests
-npm run check # check JavaScript syntax
+.\scripts\deploy.ps1 -RenderUrl "https://YOUR-RENDER-SERVICE.onrender.com"
 ```
 
-The browser UI lives in `public/`, server modules in `lib/`, and automated tests in `tests/`. The browser assets are served directly.
+Or in Bash:
 
-Environment variables are documented in `.env.example`.
-
-For provider accounts, secure environment setup, official documentation links, and the remaining activation work, see [docs/API_SETUP.md](docs/API_SETUP.md).
-
-## Version 1.0.0
-
-The shared catalog in `public/catalog.js` supplies 159 products to both inventory and speech matching. Existing inventories receive the new products on sign-in. Review sample prices, costs, and quantities before using a store for actual sales.
-
-### Application architecture
-
-```mermaid
-flowchart LR
-    Merchant[Merchant PWA] -->|Authenticated HTTP| Server[Node server]
-    Server --> Storage[(SQLite)]
-    Server --> Agent[Commerce agent]
-    Agent --> Catalog[Product catalog and price rules]
-    Agent --> Gemini[Gemini intent and translation]
-    Server --> Gnani[Gnani speech]
+```bash
+RENDER_URL="https://YOUR-RENDER-SERVICE.onrender.com" ./scripts/deploy.sh
 ```
 
-### Sale lifecycle
+The script runs `npm run check` and `npm test`, updates `vercel.json` with your Render backend URL, checks `/api/health`, and deploys `public/` to Vercel production.
 
-```mermaid
-sequenceDiagram
-    actor M as Merchant
-    participant P as Counter
-    participant A as Commerce API
-    participant D as SQLite
-    M->>P: Speak or select products
-    P->>A: Resolve products and quantities
-    A-->>P: Matches and questions
-    M->>P: Confirm items and payment method
-    P->>A: Validate stock, margins and checkout
-    A-->>P: Receipt and updated inventory
-    P->>A: Save merchant state
-    A->>D: Persist order and stock
+---
+
+## Environment Variables
+
+Documented in [.env.example](.env.example):
+
+| Variable | Purpose | Default / Example |
+|---|---|---|
+| `PORT` / `HOST` | Server bind port and host | `3000` / `127.0.0.1` (`0.0.0.0` in cloud) |
+| `APP_ENV` | Runtime mode (`development` or `production`) | `development` |
+| `AUTH_EMAIL` / `AUTH_PASSWORD` | Merchant login credentials | `merchant@marketvoice.local` |
+| `JWT_SECRET` | HS256 signing secret (32+ chars in prod) | Local dev secret |
+| `SQLITE_PATH` | SQLite database file path | `./data/marketvoice.sqlite` |
+| `GEMINI_API_KEY` | Primary Gemini intent & translation key | Optional |
+| `GEMINI_MODEL` | Gemini model ID | `gemini-2.5-flash` |
+| `OPENROUTER_API_KEY` | Fallback LLM provider key | Optional |
+| `OPENROUTER_MODEL` | OpenRouter model ID | `openrouter/free` |
+| `GNANI_API_KEY` | Gnani STT & TTS API key | Optional |
+| `FRONTEND_URL` | Deployed frontend origin | `http://127.0.0.1:3000` |
+
+---
+
+## Project Structure & Scripts
+
+```text
+├── server.js              # Node HTTP API, JWT auth, static PWA server
+├── lib/
+│   ├── agent.js           # Commerce supervisor (Gemini + OpenRouter + deterministic)
+│   ├── commerce.js        # Margin floors, cart totals, UPI URI, checkout
+│   ├── gnani.js           # Gnani STT & TTS adapters
+│   ├── nlp.js             # Multilingual product & quantity parser
+│   ├── storage.js         # Built-in node:sqlite persistence
+│   └── translate.js       # 10-language translation with fallback
+├── public/                # Zero-dependency PWA (HTML, CSS, JS, SW, manifest)
+├── tests/                 # Unit, API, and Playwright E2E tests
+├── scripts/               # deploy.ps1 & deploy.sh (Render + Vercel)
+├── render.yaml            # Render Blueprint
+├── vercel.json            # Vercel static + /api rewrite config
+└── docs/                  # Architecture, API setup, release notes, media
 ```
 
-### Verify and release
+```powershell
+npm start        # Start server on PORT (default 3000)
+npm run check    # Syntax-check all server and client JS files
+npm test         # Run unit, NLP, commerce, storage, and API tests
+npm run test:e2e # Run Playwright browser E2E tests (requires Chromium)
+```
 
-Run `npm ci`, `npm run build`, and `npm test`. Install Chromium with `npx playwright-core install chromium` and run `npm run test:e2e`. To use an existing Chromium installation, set `CHROMIUM_PATH` to its executable. The browser test uses an isolated database and verifies sign-in, the full inventory, product lookup, cash checkout, and stock and order history after reload.
+---
 
-GitHub Actions runs these checks on pull requests, main, and version tags. A tag matching the package version triggers publication of a versioned GHCR image and GitHub Release after verification. For v1 the image tag is `v1.0.0`.
+## Documentation & MVP Scope
 
-### Deployment
+- [docs/AGENTIC_ARCHITECTURE.md](docs/AGENTIC_ARCHITECTURE.md) — Supervisor routing and tool boundaries
+- [docs/API_SETUP.md](docs/API_SETUP.md) — Provider setup for Gnani, Gemini, and OpenRouter
+- [docs/RELEASE-v1.md](docs/RELEASE-v1.md) — Release v1.0.0 notes
+- [MARKETVOICE.md](MARKETVOICE.md) — Master implementation specification
 
-Run the Node service behind HTTPS for microphone and PWA support. Set `APP_ENV=production`, a private merchant password, your merchant email, and a randomly generated JWT secret of at least 32 characters. Mount a persistent volume at `/app/data` and back up SQLite. Keep provider keys server-side. This version supports a single merchant deployment. The checkout API and subsequent state save are separate requests, so a connection failure between them requires reconciliation before relying on financial records.
+**MVP Limitations:** Single-merchant SQLite storage (`data/marketvoice.sqlite`), manual UPI payment confirmation, and local JWT login without self-serve registration or password recovery. Do not use this demo build for real financial accounting.
