@@ -34,7 +34,23 @@ Generate a strong JWT secret in PowerShell:
 
 Restart the server after changing these values. The browser keeps the JWT in session storage, so closing the tab clears it. All business API routes require the token. For production, add password hashing, rate limiting, secure account recovery, revocation, tenant scoping, and HTTPS; or replace this local flow with a managed identity provider.
 
-## 3. Gnani Speech
+## 3. SQLite prototype database
+
+SQLite requires no external account or API key. On first authenticated use, the server creates:
+
+```text
+data/marketvoice.sqlite
+```
+
+You can choose another location in `.env`:
+
+```dotenv
+SQLITE_PATH=./data/marketvoice.sqlite
+```
+
+Inventory, orders, customer credit, settings, the active cart, discounts, and negotiation history are stored by merchant ID. The database and its WAL files are ignored by Git. To back up the prototype, stop the server and copy the `.sqlite` file. Do not edit or copy it while writes are active.
+
+## 4. Gnani Speech
 
 1. Create or sign in to an account at [Gnani's API platform](https://app.gnani.ai/).
 2. Generate an API key and place it in `GNANI_API_KEY`.
@@ -51,7 +67,7 @@ The current official REST STT API accepts short audio clips and expects the key 
 
 Before calling this production-ready, implement the server adapters, bound audio validation, provider timeouts, response validation, playback cancellation, and credentialed language tests. Do not call Gnani directly from browser code.
 
-## 4. Gemini
+## 5. Gemini
 
 1. Open [Google AI Studio](https://aistudio.google.com/apikey) and create an API key.
 2. Store it as `GEMINI_API_KEY`.
@@ -64,7 +80,7 @@ GEMINI_MODEL=your_enabled_model
 
 Use the current [Gemini API getting-started guide](https://ai.google.dev/gemini-api/docs/get-started). The production adapter must request structured output, validate it against an allowlisted schema, limit retries and steps, and send only the minimum required commerce context. Money, stock, permissions, and approvals must remain deterministic server code—not LLM decisions.
 
-## 5. Neon PostgreSQL
+## 6. Neon PostgreSQL (future production option)
 
 1. Create a project at [Neon](https://console.neon.tech/).
 2. Select **Connect** and copy the pooled connection string into `DATABASE_URL`.
@@ -77,7 +93,7 @@ MIGRATION_DATABASE_URL=postgresql://role:password@host.region.aws.neon.tech/data
 
 Use the values Neon generates rather than typing a URL manually. See Neon's [connection guide](https://neon.com/docs/connect/connect-from-any-app). The production migration still requires the FastAPI/SQLAlchemy/Alembic implementation described in `MARKETVOICE.md`; the present Node demo does not write to Neon.
 
-## 6. Verification sequence
+## 7. Verification sequence
 
 Run these checks after each integration is implemented:
 
@@ -107,5 +123,6 @@ Then verify:
 | Gnani STT/TTS | Credential detection only |
 | Gemini agent | Credential detection only |
 | Local JWT authentication | Implemented and tested |
-| Neon persistence and migrations | Credential detection only |
+| SQLite prototype persistence | Implemented and tested locally |
+| Neon persistence and migrations | Deferred production option |
 | Real payment verification | Not implemented; UPI is manually confirmed |

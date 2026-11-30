@@ -24,6 +24,8 @@ function loadLocalEnv() {
 
 loadLocalEnv();
 
+const { createStore } = require("./lib/storage");
+
 const ROOT = path.join(__dirname, "dist");
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "127.0.0.1";
@@ -35,6 +37,7 @@ const JWT_EXPIRES_SECONDS = Math.min(Math.max(Number(process.env.JWT_EXPIRES_SEC
 const JWT_ISSUER = "marketvoice-local";
 const JWT_AUDIENCE = "marketvoice-web";
 const seenCheckouts = new Map();
+const store = createStore();
 
 if (APP_ENV === "production" && (!process.env.JWT_SECRET || JWT_SECRET.length < 32 || !process.env.AUTH_PASSWORD)) {
   throw new Error("Production requires JWT_SECRET (32+ characters) and AUTH_PASSWORD");
@@ -129,13 +132,25 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && pathname === "/api/config/status") return send(res, 200, {
       mode: "local-demo",
       integrationsActive: false,
+      storage: "sqlite",
       configured: {
         auth: true,
+        database: true,
         gnani: Boolean(process.env.GNANI_API_KEY),
-        gemini: Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY),
-        neon: Boolean(process.env.DATABASE_URL)
+        gemini: Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY)
       }
     });
+    if (req.method === "GET" && pathname === "/api/state") {
+      const result = store.getState(req.auth.sub);
+      return send(res, 200, { ...result, storage: "sqlite" });
+    }
+    if (req.method === "PUT" && pathname === "/api/state") {
+      const body = await readJson(req);
+      return send(res, 200, { ...store.saveState(req.auth.sub, body.state), storage: "sqlite" });
+    }
+    if (req.method === "DELETE" && pathname === "/api/state") {
+      return send(res, 200, { ...store.clearState(req.auth.sub), storage: "sqlite" });
+    }
     if (req.method === "GET" && pathname === "/api/catalog") return send(res, 200, { catalog: nlp.DEFAULT_CATALOG });
     if (req.method === "POST" && pathname === "/api/parse") {
       const body = await readJson(req);

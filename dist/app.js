@@ -77,15 +77,44 @@
     return String(value ?? "").replace(/[&<>'"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[char]));
   }
 
+  const LEGACY_STORAGE_KEYS = ["mv_inventory", "mv_settings", "mv_orders", "mv_credit", "mv_cart", "mv_discount", "mv_negotiations"];
+  let stateSync = Promise.resolve();
+
+  function stateSnapshot() {
+    return {
+      inventory: state.inventory,
+      settings: state.settings,
+      orders: state.orders,
+      creditBook: state.creditBook,
+      cart: state.cart,
+      discount: state.discount,
+      negotiations: state.negotiations
+    };
+  }
+
+  function setSyncLabel(label) {
+    const element = document.querySelector(".sync-pill");
+    if (element) element.innerHTML = `<span class="online-dot"></span> ${escapeHtml(label)}`;
+  }
+
+  function syncStateToDatabase() {
+    if (!state.authenticated) return stateSync;
+    const snapshot = stateSnapshot();
+    setSyncLabel("Saving…");
+    stateSync = stateSync
+      .catch(() => {})
+      .then(() => apiPut("/api/state", { state: snapshot }))
+      .then(() => setSyncLabel("Saved to SQLite"))
+      .catch(error => {
+        console.error("SQLite state sync failed", error);
+        setSyncLabel("Save failed");
+      });
+    return stateSync;
+  }
+
   function persist() {
-    saveStorage("mv_inventory", state.inventory);
-    saveStorage("mv_settings", state.settings);
-    saveStorage("mv_orders", state.orders);
-    saveStorage("mv_credit", state.creditBook);
-    saveStorage("mv_cart", state.cart);
-    saveStorage("mv_discount", state.discount);
-    saveStorage("mv_negotiations", state.negotiations);
     updateHeader();
+    syncStateToDatabase();
   }
 
   // --- API Helpers ---
@@ -128,6 +157,29 @@
 
   function apiPost(endpoint, body, headers = {}) {
     return apiRequest(endpoint, { method: "POST", headers, body: JSON.stringify(body) });
+  }
+
+  function apiPut(endpoint, body, headers = {}) {
+    return apiRequest(endpoint, { method: "PUT", headers, body: JSON.stringify(body) });
+  }
+
+  async function hydrateState() {
+    const result = await apiGet("/api/state");
+    const stored = result.state || {};
+    if (Object.keys(stored).length) {
+      if (Array.isArray(stored.inventory)) state.inventory = stored.inventory;
+      if (stored.settings && typeof stored.settings === "object") state.settings = { ...DEFAULT_SETTINGS, ...stored.settings };
+      if (Array.isArray(stored.orders)) state.orders = stored.orders;
+      if (Array.isArray(stored.creditBook)) state.creditBook = stored.creditBook;
+      if (Array.isArray(stored.cart)) state.cart = stored.cart;
+      if (Number.isFinite(stored.discount)) state.discount = stored.discount;
+      if (Array.isArray(stored.negotiations)) state.negotiations = stored.negotiations;
+    } else {
+      await apiPut("/api/state", { state: stateSnapshot() });
+    }
+    for (const key of LEGACY_STORAGE_KEYS) localStorage.removeItem(key);
+    setSyncLabel("Saved to SQLite");
+    updateHeader();
   }
 
   // --- UI Toast ---
@@ -722,6 +774,7 @@
         sessionStorage.setItem(AUTH_TOKEN_KEY, result.token);
         state.authenticated = true;
         state.authUser = result.user;
+        await hydrateState();
         window.location.hash = "#/dashboard";
         updateHeader();
         renderRoute();
@@ -1637,7 +1690,7 @@
         <div class="integration-grid">
           <div class="integration-row"><span class="provider-mark">G</span><div><strong>Gnani Speech</strong><small>STT and TTS</small></div><span id="statusGnani" class="status-label">Checking…</span></div>
           <div class="integration-row"><span class="provider-mark">✦</span><div><strong>Gemini</strong><small>Language reasoning</small></div><span id="statusGemini" class="status-label">Checking…</span></div>
-          <div class="integration-row"><span class="provider-mark">N</span><div><strong>Neon</strong><small>PostgreSQL</small></div><span id="statusNeon" class="status-label">Checking…</span></div>
+          <div class="integration-row"><span class="provider-mark">S</span><div><strong>SQLite</strong><small>Prototype database</small></div><span id="statusDatabase" class="status-label">Checking…</span></div>
           <div class="integration-row"><span class="provider-mark">J</span><div><strong>JWT login</strong><small>Local merchant access</small></div><span id="statusAuth" class="status-label">Checking…</span></div>
         </div>
         <p class="integration-note">A detected key means configured—not active. Complete the server adapters described in <code>docs/API_SETUP.md</code> before production use.</p>
@@ -1725,7 +1778,6 @@
     if (resetBtn) {
       resetBtn.addEventListener("click", () => {
         if (confirm("Reset all inventory, orders, and credit data to factory demo state?")) {
-          localStorage.clear();
           state.inventory = [...DEFAULT_CATALOG];
           state.settings = { ...DEFAULT_SETTINGS };
           state.orders = [...DEFAULT_ORDERS];
@@ -1811,6 +1863,7 @@
         const session = await apiGet("/api/auth/me");
         state.authenticated = true;
         state.authUser = session.user;
+        await hydrateState();
       } catch {
         clearSession();
       }

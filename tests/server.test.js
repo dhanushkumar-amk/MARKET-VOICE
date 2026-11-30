@@ -7,6 +7,7 @@ process.env.APP_ENV = "test";
 process.env.AUTH_EMAIL = "merchant@test.local";
 process.env.AUTH_PASSWORD = "test-password-123";
 process.env.JWT_SECRET = "test-jwt-secret-that-is-long-enough-for-tests";
+process.env.SQLITE_PATH = ":memory:";
 const server = require("../server");
 
 let authToken = "";
@@ -100,9 +101,39 @@ test("GET /api/config/status reports configuration without exposing secrets", as
   assert.equal(res.status, 200);
   assert.equal(res.data.mode, "local-demo");
   assert.equal(res.data.integrationsActive, false);
-  assert.deepEqual(Object.keys(res.data.configured).sort(), ["auth", "gemini", "gnani", "neon"]);
+  assert.deepEqual(Object.keys(res.data.configured).sort(), ["auth", "database", "gemini", "gnani"]);
   assert.equal(res.data.configured.auth, true);
+  assert.equal(res.data.configured.database, true);
+  assert.equal(res.data.storage, "sqlite");
   assert.equal(JSON.stringify(res.data).includes("API_KEY"), false);
+});
+
+test("SQLite state API persists and restores merchant data", async () => {
+  const state = {
+    inventory: [{ id: "rice", name: "Rice", stock: 12 }],
+    settings: { businessName: "Test Store" },
+    orders: [{ orderId: "MV-SQLITE-1", total: 120 }],
+    creditBook: [],
+    cart: [],
+    discount: 0,
+    negotiations: []
+  };
+  const saved = await request("/api/state", "PUT", { state });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.data.storage, "sqlite");
+  assert.deepEqual(saved.data.sections.sort(), Object.keys(state).sort());
+
+  const restored = await request("/api/state");
+  assert.equal(restored.status, 200);
+  assert.deepEqual(restored.data.state.inventory, state.inventory);
+  assert.equal(restored.data.state.settings.businessName, "Test Store");
+  assert.equal(restored.data.state.orders[0].orderId, "MV-SQLITE-1");
+});
+
+test("SQLite state API rejects unsupported empty state writes", async () => {
+  const res = await request("/api/state", "PUT", { state: { unknown: true } });
+  assert.equal(res.status, 400);
+  assert.match(res.data.error, /No supported state sections/);
 });
 
 test("GET /api/catalog returns default catalog items", async () => {

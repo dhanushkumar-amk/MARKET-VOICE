@@ -4,7 +4,7 @@ A runnable, mobile-friendly hackathon MVP for multilingual kirana commerce. It s
 
 ## Run locally
 
-Requirements: Node.js 18 or newer.
+Requirements: Node.js 22 or newer (the prototype uses Node's built-in SQLite module).
 
 ```powershell
 npm test
@@ -34,13 +34,13 @@ Browser speech recognition depends on browser support and permission. The typed 
 
 - Server-side parsing, price-floor evaluation, stock checks, discount-floor validation, idempotent checkout, and UPI URI generation
 - Signed JWT merchant login with protected API routes and session restoration
-- Local browser persistence for inventory, draft cart, orders, settings, credit accounts, and negotiation outcomes
+- SQLite persistence for inventory, draft cart, orders, settings, credit accounts, and negotiation outcomes
 - Explicit payment states; a UPI request is never presented as verified payment
 - Automated unit and API tests with no external credentials required
 
 ## Demo limitations
 
-This is a clean local vertical slice, not the production architecture described in `MARKETVOICE.md`. Data is stored in browser local storage. Local JWT login is implemented, but account registration, password recovery, password hashing, revocation, multi-user access, and tenant isolation are not. Browser speech APIs stand in for the unconfigured Gnani integration. UPI confirmation is manual. Do not use this build for real financial records.
+This is a clean local vertical slice, not the production architecture described in `MARKETVOICE.md`. Merchant data is stored in `data/marketvoice.sqlite` and scoped to the authenticated JWT subject. Local JWT login is implemented, but account registration, password recovery, password hashing, revocation, and true multi-user tenant administration are not. Browser speech APIs still power the UI even though the configured Gnani credentials have been verified separately. UPI confirmation is manual. Do not use this build for real financial records.
 
 Gnani, Neon, and Gemini require verified provider contracts and credentials before production integration. Their endpoint shapes have intentionally not been invented here. A managed identity provider can replace the local JWT login later if needed.
 

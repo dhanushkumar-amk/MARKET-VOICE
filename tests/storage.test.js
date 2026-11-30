@@ -1,0 +1,26 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { createStore } = require("../lib/storage");
+
+test("SQLite store keeps merchant records isolated", () => {
+  const store = createStore(":memory:");
+  store.saveState("merchant-a", { settings: { businessName: "Store A" }, cart: [{ id: "rice" }] });
+  store.saveState("merchant-b", { settings: { businessName: "Store B" }, cart: [] });
+
+  assert.equal(store.getState("merchant-a").state.settings.businessName, "Store A");
+  assert.equal(store.getState("merchant-a").state.cart.length, 1);
+  assert.equal(store.getState("merchant-b").state.settings.businessName, "Store B");
+  assert.equal(store.getState("merchant-b").state.cart.length, 0);
+});
+
+test("SQLite store updates only supplied sections", () => {
+  const store = createStore(":memory:");
+  store.saveState("merchant", { inventory: [{ id: "rice", stock: 10 }], discount: 0 });
+  store.saveState("merchant", { discount: 5 });
+
+  const restored = store.getState("merchant").state;
+  assert.equal(restored.inventory[0].stock, 10);
+  assert.equal(restored.discount, 5);
+});
