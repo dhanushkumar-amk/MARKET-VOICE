@@ -1,0 +1,12 @@
+{
+  "name": "marketvoice-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Voice-first multilingual commerce MVP for Indian merchants",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": { "node": ">=18" }
+}

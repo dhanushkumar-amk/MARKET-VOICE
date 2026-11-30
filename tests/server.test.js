@@ -1,0 +1,127 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const http = require("node:http");
+const server = require("../server");
+
+test.before(async () => {
+  await new Promise((resolve, reject) => {
+    server.listen(0, "127.0.0.1", () => resolve());
+    server.on("error", reject);
+  });
+});
+
+test.after(async () => {
+  await new Promise(resolve => server.close(resolve));
+});
+
+const request = (path, method = "GET", body = null, headers = {}) => {
+  return new Promise((resolve, reject) => {
+    const port = server.address().port;
+    const reqHeaders = { ...headers };
+    let postData = "";
+    if (body) {
+      postData = JSON.stringify(body);
+      reqHeaders["Content-Type"] = "application/json";
+      reqHeaders["Content-Length"] = Buffer.byteLength(postData);
+    }
+    const req = http.request(
+      {
+        hostname: "127.0.0.1",
+        port,
+        path,
+        method,
+        headers: reqHeaders
+      },
+      res => {
+        let data = "";
+        res.on("data", chunk => (data += chunk));
+        res.on("end", () => {
+          let parsed;
+          try {
+            parsed = JSON.parse(data);
+          } catch {
+            parsed = data;
+          }
+          resolve({ status: res.statusCode, headers: res.headers, data: parsed });
+        });
+      }
+    );
+    req.on("error", reject);
+    if (postData) req.write(postData);
+    req.end();
+  });
+};
+
+test("GET /api/health returns ok", async () => {
+  const res = await request("/api/health");
+  assert.equal(res.status, 200);
+  assert.equal(res.data.status, "ok");
+});
+
+test("GET /api/catalog returns default catalog items", async () => {
+  const res = await request("/api/catalog");
+  assert.equal(res.status, 200);
+  assert.ok(Array.isArray(res.data.catalog));
+  assert.ok(res.data.catalog.length >= 5);
+});
+
+test("POST /api/parse processes voice text into structured intent", async () => {
+  const res = await request("/api/parse", "POST", { text: "2 kg Ponni Rice" });
+  assert.equal(res.status, 200);
+  assert.equal(res.data.intent, "ADD_ITEM");
+  assert.equal(res.data.items[0].product.name, "Ponni Rice");
+  assert.equal(res.data.items[0].quantity, 2);
+});
+
+test("POST /api/negotiate evaluates customer price against margin floor", async () => {
+  const res = await request("/api/negotiate", "POST", {
+    cost: 38,
+    listedPrice: 52,
+    marginPercent: 20,
+    offer: 45
+  });
+  assert.equal(res.status, 200);
+  assert.equal(typeof res.data.accepted, "boolean");
+  assert.ok(res.data.minimumPrice > 38);
+});
+
+test("POST /api/upi returns encoded upi uri", async () => {
+  const res = await request("/api/upi", "POST", {
+    upiId: "merchant@upi",
+    businessName: "Sri Murugan Store",
+    amount: 104,
+    orderId: "MV-998877"
+  });
+  assert.equal(res.status, 200);
+  assert.match(res.data.uri, /^upi:\/\/pay\?/);
+});
+
+test("POST /api/checkout deducts inventory and supports idempotency", async () => {
+  const inventory = [
+    { id: "p1", name: "Rice", stock: 10, unitPrice: 50 },
+    { id: "p2", name: "Oil", stock: 5, unitPrice: 100 }
+  ];
+  const cart = [{ productId: "p1", name: "Rice", quantity: 2, unitPrice: 50 }];
+  const key = "test-idem-" + Date.now();
+
+  const res1 = await request("/api/checkout", "POST", { cart, inventory, idempotencyKey: key });
+  assert.equal(res1.status, 201);
+  assert.equal(res1.data.duplicate, false);
+  assert.equal(res1.data.bill.total, 100);
+  assert.equal(res1.data.inventory[0].stock, 8);
+
+  // Duplicate request
+  const res2 = await request("/api/checkout", "POST", { cart, inventory, idempotencyKey: key });
+  assert.equal(res2.status, 200);
+  assert.equal(res2.data.duplicate, true);
+  assert.equal(res2.data.orderId, res1.data.orderId);
+});
+
+test("GET / serves index.html with appropriate headers", async () => {
+  const res = await request("/");
+  assert.equal(res.status, 200);
+  assert.ok(res.headers["content-type"].includes("text/html"));
+  assert.ok(res.data.includes("MarketVoice AI"));
+});
