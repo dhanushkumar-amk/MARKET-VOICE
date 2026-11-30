@@ -171,7 +171,7 @@ const server = http.createServer(async (req, res) => {
         agent: {
           enabled: true,
           provider: hasGemini ? "gemini" : hasOpenRouter ? "openrouter" : "deterministic",
-          model: hasGemini ? usableModel(process.env.GEMINI_MODEL) : (process.env.OPENROUTER_MODEL || "google/gemini-2.5-flash")
+          model: hasGemini ? usableModel(process.env.GEMINI_MODEL) : (process.env.OPENROUTER_MODEL || "openrouter/free")
         }
       });
     }
