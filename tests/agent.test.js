@@ -30,3 +30,9 @@ test("supervisor routes credit summaries without exposing customer records", asy
 test("malformed configured model falls back to a verified default", () => {
   assert.equal(usableModel("\\"), "gemini-2.5-flash");
 });
+
+test("asks about each unresolved product in a mixed order", async () => {
+  const result = await runCommerceAgent({ message: "1 kg Ponni Rice, 1 kg dal, 1 litre sunflower oil" }, { apiKey: "" });
+  assert.equal(result.items[0].product.name, "Ponni Rice");
+  assert.deepEqual(result.unresolved.map(line => line.text), ["1 kg dal", "1 litre sunflower oil"]);
+});
