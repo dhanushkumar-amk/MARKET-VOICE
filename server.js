@@ -46,7 +46,7 @@ if (APP_ENV === "production" && (!process.env.JWT_SECRET || JWT_SECRET.length < 
   throw new Error("Production requires JWT_SECRET (32+ characters) and AUTH_PASSWORD");
 }
 
-const types = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".json": "application/json" };
+const types = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".json": "application/json", ".webmanifest": "application/manifest+json; charset=utf-8" };
 const send = (res, status, body, type = "application/json; charset=utf-8") => {
   res.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
   res.end(type.startsWith("application/json") ? JSON.stringify(body) : body);

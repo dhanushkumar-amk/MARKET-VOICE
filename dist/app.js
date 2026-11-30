@@ -44,7 +44,7 @@
   // --- State Store ---
   const state = {
     inventory: migrateCatalog(loadStorage("mv_inventory", DEFAULT_CATALOG)),
-    settings: loadStorage("mv_settings", DEFAULT_SETTINGS),
+    settings: { ...DEFAULT_SETTINGS, ...loadStorage("mv_settings", DEFAULT_SETTINGS) },
     orders: loadStorage("mv_orders", DEFAULT_ORDERS),
     creditBook: loadStorage("mv_credit", DEFAULT_CREDIT_BOOK),
     cart: loadStorage("mv_cart", []),
@@ -2005,6 +2005,14 @@
   }
 
   // --- Initialize App ---
+  let deferredInstallPrompt = null;
+  window.addEventListener("beforeinstallprompt", event => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    const installBtn = document.getElementById("installBtn");
+    if (installBtn) installBtn.hidden = false;
+  });
+
   async function init() {
     // Mobile navigation toggle
     const menuBtn = document.getElementById("menuBtn");
@@ -2027,6 +2035,17 @@
         clearSession();
         renderRoute();
         showToast("Signed out");
+      });
+    }
+
+    const installBtn = document.getElementById("installBtn");
+    if (installBtn) {
+      installBtn.addEventListener("click", async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        installBtn.hidden = true;
       });
     }
 

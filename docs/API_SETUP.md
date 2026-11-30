@@ -1,6 +1,6 @@
 # MarketVoice provider setup
 
-This guide separates **credential setup** from **integration completion**. The current repository uses Gemini for schema-constrained agent routing and SQLite for persistence while retaining deterministic Node commerce tools. Gnani credentials have been verified separately, but the browser voice UI still uses browser speech. Provider keys are never sent to the browser.
+This guide covers the local prototype's real provider flow. The repository uses Gemini for schema-constrained agent routing and translation, Gnani for server-side STT/TTS, and SQLite for persistence. Provider keys are never sent to the browser.
 
 ## 1. Create the local environment file
 
@@ -63,9 +63,9 @@ GNANI_STT_URL=https://api.vachana.ai/stt/v3
 GNANI_TTS_URL=https://api.vachana.ai/api/v1/tts/inference
 ```
 
-The current official REST STT API accepts short audio clips and expects the key in `X-API-Key-ID`. Test Tamil (`ta-IN`), Hindi (`hi-IN`), and Indian English (`en-IN`) separately with your actual account. Follow the [Gnani quick start](https://docs.gnani.ai/api/introduction/quick-start), [STT reference](https://docs.gnani.ai/api/STT/speech-to-text), and [TTS reference](https://docs.gnani.ai/api/TTS/tts-inference).
+The server sends bounded WAV clips to the official REST STT endpoint with `X-API-Key-ID`, `model=prisma-v3.0`, `format=transcribe`, and the selected language hint. The UI never calls Gnani directly. The server sends translated text to Gnani TTS with a language-specific voice and returns WAV audio to the browser.
 
-Before calling this production-ready, implement the server adapters, bound audio validation, provider timeouts, response validation, playback cancellation, and credentialed language tests. Do not call Gnani directly from browser code.
+The Counter supports these language options: Tamil, Hindi, English, Telugu, Kannada, Malayalam, Marathi, Bengali, Gujarati and Punjabi. STT language hints and TTS voices are configured from the official Gnani catalog. Test the exact languages and account quotas before production use. Follow the [Gnani quick start](https://docs.gnani.ai/api/introduction/quick-start), [STT reference](https://docs.gnani.ai/api/STT/speech-to-text), [TTS reference](https://docs.gnani.ai/api/TTS/tts-inference), and [voice catalog](https://docs.gnani.ai/api/TTS/available-voices).
 
 ## 5. Gemini
 
@@ -119,8 +119,7 @@ Then verify:
 | --- | --- |
 | Commerce calculations, margin floor, inventory checks | Implemented and tested locally |
 | Typed multilingual catalogue parsing | Implemented and tested locally |
-| Browser speech demo | Implemented; not Gnani |
-| Gnani STT/TTS | Credential detection only |
+| Browser recording + Gnani STT/TTS | Implemented with server-side adapters |
 | Gemini supervisor and specialist routing | Implemented with structured output and deterministic fallback |
 | Local JWT authentication | Implemented and tested |
 | SQLite prototype persistence | Implemented and tested locally |

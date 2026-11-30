@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#f7f7f5">
   <meta name="description" content="MarketVoice AI — multilingual voice commerce for Indian merchants">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
   <title>MarketVoice AI</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
@@ -29,7 +31,7 @@
       <header class="topbar">
         <button id="menuBtn" class="icon-btn menu-btn" aria-label="Open menu">☰</button>
         <div class="merchant-mini"><div class="avatar">SM</div><div><strong id="headerBusiness">Sri Murugan Store</strong><small>Chennai · Tamil Nadu</small></div></div>
-        <div class="top-actions"><span class="sync-pill"><span class="online-dot"></span> SQLite ready</span><a href="#/settings" class="icon-btn settings-link" aria-label="Open settings">⚙</a><button class="text-btn" id="logoutBtn" type="button">Sign out</button><button class="icon-btn" id="helpBtn" aria-label="Show demo help">?</button></div>
+        <div class="top-actions"><button class="install-btn" id="installBtn" type="button" hidden>Install app</button><span class="sync-pill"><span class="online-dot"></span> SQLite ready</span><a href="#/settings" class="icon-btn settings-link" aria-label="Open settings">⚙</a><button class="text-btn" id="logoutBtn" type="button">Sign out</button><button class="icon-btn" id="helpBtn" aria-label="Show demo help">?</button></div>
       </header>
       <section id="app" tabindex="-1"></section>
     </main>
@@ -43,5 +45,8 @@
 
   <dialog id="modal"><button class="modal-close" data-close aria-label="Close">×</button><div id="modalBody"></div></dialog>
   <script src="/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  </script>
 </body>
 </html>
