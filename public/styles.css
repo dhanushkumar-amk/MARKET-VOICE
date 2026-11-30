@@ -239,3 +239,11 @@ body.auth-screen #app { max-width: none; padding: 0; }
   .counter-actions { flex-direction: column; align-items: stretch; }
   #viewBillBtn { display: inline-flex; }
 }
+.simple-counter { max-width: 620px; margin: 0 auto; padding-top: clamp(16px, 6vh, 64px); text-align: center; }
+.counter-languages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; text-align: left; }
+.counter-languages label { font-size: .88rem; font-weight: 650; }
+.counter-languages select { margin-top: 7px; }
+.seller-mic { margin: clamp(50px, 13vh, 150px) auto 18px; width: clamp(120px, 30vw, 165px); aspect-ratio: 1; border-radius: 50%; justify-content: center; background: var(--green); color: white; }
+.seller-mic:hover { background: var(--green2); }
+.seller-mic svg { width: 44%; height: 44%; }
+.simple-counter output { display: block; margin: 14px auto; overflow-wrap: anywhere; }
